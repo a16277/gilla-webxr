@@ -76,7 +76,7 @@
 <script>
 // ===== Multiplayer server =====================================================================================
 // The game server is found through gillawebxr.duckdns.org (its tunnel's address is on the TXT record)
-try { window.GILLA_SERVER = (localStorage.getItem('gilla.server') || '').trim(); } catch (e) { window.GILLA_SERVER = ''; }
+try { window.GILLA_SERVER = (localStorage.getItem('gilla.server') || 'https://play.endlock.net').trim(); } catch (e) { window.GILLA_SERVER = 'https://play.endlock.net'; }
 // WebSim-hosted version: opening it lets WebSim handle login and its own multiplayer rooms, with YOUR WebSim account.
 window.GILLA_WEBSIM = 'https://websim.com/@_1_/gilla-webxr';
 window.GILLA_DISCORD = 'https://discord.gg/zEJ3gt24sK';   // where the DISCORD buttons take you
