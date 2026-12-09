@@ -54,10 +54,14 @@ jobs:
             desktop/release/*.zip
             desktop/release/*.AppImage
           if-no-files-found: warn
-      - name: Publicar na Release (só com tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publicar na Release (para o site poder descarregar)
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
+          name: Gilla WebXR
+          body: "Apps de PC do Gilla WebXR (Windows, Mac, Linux). Nao assinadas: no Windows 'Mais informacoes' > 'Executar a mesma'; no Mac botao direito > Abrir."
           files: |
             desktop/release/*.exe
             desktop/release/*.dmg
