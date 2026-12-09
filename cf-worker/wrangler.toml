@@ -4,7 +4,7 @@ compatibility_date = "2024-09-23"
 
 # Serve it on your own domain (always on, free). Cloudflare sets up the DNS for you.
 routes = [
-  { pattern = "play.endlock.net", custom_domain = true }
+  { pattern = "gilla.endlock.net", custom_domain = true }
 ]
 
 [[durable_objects.bindings]]
