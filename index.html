@@ -1270,7 +1270,24 @@ const PAUSE = {
 #pause .key.wait{color:#000;background:#5ec8ff;border-color:#000}
 #pause .hint{color:#bfe6ff;font-size:13px;letter-spacing:.5px;text-align:center;line-height:1.7;margin-top:4px;font-style:italic}
 @keyframes pxLeft{0%{transform:skewX(-10deg) translateX(-1400px)}100%{transform:skewX(-10deg) translateX(0)}}
-@keyframes pxRight{0%{transform:translateX(1400px);opacity:0}100%{opacity:1}}`;
+@keyframes pxRight{0%{transform:translateX(1400px);opacity:0}100%{opacity:1}}
+#pause .box.free{background:none;border:none;outline:none;box-shadow:none;padding:0;overflow:visible;width:min(94vw,560px)}
+#pause .pmain{position:relative;width:100%;height:min(76vh,430px);margin:0 auto}
+#pause .ptitle{position:absolute;top:4px;left:50%;transform:translateX(-50%) skewX(-10deg);background:#fff;color:#000;border:8px solid #000;outline:5px solid #5ec8ff;box-shadow:4px 4px 0 6px #000;font-size:clamp(34px,8vmin,60px);padding:2px 30px;white-space:nowrap;animation:pTitle .7s both cubic-bezier(.2,.9,.3,1)}
+#pause .presume{position:absolute;top:33%;left:50%;transform:translate(-50%,0) skewY(8deg);background:rgba(0,0,0,.9);color:#5ec8ff;border:9px solid #fff;box-shadow:2px -2px 0 8px #000;font-size:clamp(24px,5vmin,38px);padding:10px 46px;cursor:pointer;white-space:nowrap;transition:transform .25s,color .2s;animation:pRes .8s both}
+#pause .presume:hover{color:#fff;transform:translate(-50%,0) skewY(4deg) scale(1.04)}
+#pause .p3{position:absolute;color:#fff;font-size:clamp(17px,3.3vmin,25px);text-shadow:3px 5px 0 #000;background:#2aa6e8;outline:5px solid #fff;box-shadow:1px 0 0 10px #000;padding:9px 16px;cursor:pointer;transition:transform .35s,background .2s;white-space:nowrap}
+#pause .pretry{left:50%;bottom:3%;transform:translateX(-50%) perspective(3.4em) rotateX(42deg);animation:pUp .85s both}
+#pause .pretry:hover{background:#5ec8ff;transform:translateX(-50%) perspective(3.4em) rotateX(6deg)}
+#pause .pprev{left:0;bottom:24%;transform:perspective(3.4em) rotateX(42deg) rotateZ(30deg);animation:pDown .95s both}
+#pause .pprev:hover{background:#5ec8ff;transform:perspective(3.4em) rotateX(10deg) rotateZ(30deg)}
+#pause .pnext{right:0;bottom:24%;transform:perspective(3.4em) rotateX(42deg) rotateZ(-30deg);animation:pDown .95s both}
+#pause .pnext:hover{background:#5ec8ff;transform:perspective(3.4em) rotateX(10deg) rotateZ(-30deg)}
+#pause .phint{position:absolute;bottom:-6px;left:0;right:0;text-align:center;color:#bfe6ff;font-size:12px;font-style:italic}
+@keyframes pTitle{0%{transform:translateX(-50%) skewX(-10deg) translateX(-1600px)}}
+@keyframes pRes{0%{transform:translate(-50%,0) skewY(8deg) translateX(1600px);opacity:0}}
+@keyframes pUp{0%{transform:translateX(-50%) perspective(3.4em) rotateX(42deg) translateY(1400px)}}
+@keyframes pDown{0%{transform:perspective(3.4em) rotateX(42deg) translateY(-1400px)}}`;
     document.head.appendChild(st);
     const el = document.createElement('div'); el.id = 'pause'; el.hidden = true;
     el.innerHTML = '<div class="box"></div>';
@@ -1286,7 +1303,7 @@ const PAUSE = {
   note(t) { const h = this.el && this.el.querySelector('.hint'); if (h) { h.textContent = t; h.style.color = 'rgb(255,214,120)'; } },
   show(page) {
     this.page = page; this.waiting = null;
-    const box = this.el.querySelector('.box'); box.innerHTML = '';
+    const box = this.el.querySelector('.box'); box.innerHTML = ''; box.classList.toggle('free', page === 'main');
     const add = (h) => { const d = document.createElement('div'); d.innerHTML = h; const n = d.firstElementChild; box.appendChild(n); return n; };
     const btn = (label, fn, primary) => { const b = add(`<button class="pbtn${primary ? ' primary' : ''}">${label}</button>`); b.addEventListener('click', fn); return b; };
     const slider = (label, min, max, step, get, set, fmt) => {
@@ -1295,12 +1312,14 @@ const PAUSE = {
       inp.addEventListener('input', () => { set(+inp.value); v.textContent = fmt(+inp.value); pcSave(); });
     };
     if (page === 'main') {
-      add('<h2>PAUSED</h2>');
-      btn('RESUME', () => this.resume(), true);
-      btn('SETTINGS', () => this.show('settings'));
-      btn('CONTROLS', () => this.show('controls'));
-      btn('BACK TO MAIN MENU', () => { this.close(); try { document.exitPointerLock?.(); } catch { } backToMenu(); });
-      add(`<div class="hint">${pcNoLock ? 'DRAG THE MOUSE TO LOOK - ESC: MENU' : 'ESC: MENU - CLICK THE GAME TO GO BACK IN'}</div>`);
+      const wrap = document.createElement('div'); wrap.className = 'pmain'; box.appendChild(wrap);
+      const mk = (cls, label, fn) => { const d = document.createElement('div'); d.className = cls; d.textContent = label; d.addEventListener('click', fn); wrap.appendChild(d); return d; };
+      const t = document.createElement('div'); t.className = 'ptitle'; t.textContent = 'PAUSED'; wrap.appendChild(t);
+      mk('presume', 'RESUME', () => this.resume());
+      mk('p3 pprev', 'SETTINGS', () => this.show('settings'));
+      mk('p3 pnext', 'CONTROLS', () => this.show('controls'));
+      mk('p3 pretry', 'MENU', () => { this.close(); try { document.exitPointerLock?.(); } catch { } backToMenu(); });
+      const h = document.createElement('div'); h.className = 'phint'; h.textContent = pcNoLock ? 'DRAG TO LOOK - ESC: MENU' : 'ESC: MENU - CLICK THE GAME TO GO BACK IN'; wrap.appendChild(h);
     } else if (page === 'settings') {
       add('<h2>SETTINGS</h2>');
       const nameRow = add('<label class="row">USERNAME<input type="text" maxlength="12" spellcheck="false" autocomplete="off"></label>');
