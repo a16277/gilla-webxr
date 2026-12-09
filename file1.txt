@@ -1,0 +1,6 @@
+gilla-webxr/
+├── index.html          # Substitua este arquivo
+├── sw.js               # Service Worker (mantenha o original, mas verifique)
+├── assets/             # Certifique-se de que os assets estão lá
+│   └── ...
+└── config.js           # Novo arquivo: Configuração de conexão
