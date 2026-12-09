@@ -120,6 +120,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
     <button id="installBtn" class="pbtn" hidden><svg viewBox="0 0 8 8" fill="currentColor"><rect x="3" y="0" width="2" height="4"/><rect x="1" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="0" y="5" width="8" height="2"/></svg><span id="installText">INSTALL APP</span></button>
     <button id="settingsBtn" class="pbtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M3 0h2v1h1v1h1v2H6v1H5v1H3V5H2V4H0V2h2V1h1z"/><rect x="3" y="3" width="2" height="2"/></svg>SETTINGS</button>
     <button id="websimBtn" class="pbtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M0 1h8v6H0zM1 2v4h6V2z"/><rect x="2" y="3" width="4" height="1"/></svg>WEBSIM MULTIPLAYER</button>
+    <button id="dlBtn" class="pbtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M3 0h2v3h2L4 6 1 3h2z"/><rect x="1" y="7" width="6" height="1"/></svg>DOWNLOAD PC APP</button>
     <button id="playBtn" class="pbtn primary" disabled><span id="playIcon"></span><span id="playText">LOADING</span></button>
   </div>
 </div>
@@ -12303,6 +12304,42 @@ function backToMenu() {
 $('playBtn').addEventListener('click', enterGame);
 $('settingsBtn')?.addEventListener('click', () => PAUSE.openMenuSettings());
 $('websimBtn')?.addEventListener('click', () => { const u = window.GILLA_WEBSIM; if (!u) return; if (window.GILLA_DESKTOP) location.href = u; else window.open(u, '_blank', 'noopener'); });
+// ---- Download the desktop app (Windows / Mac / Linux) from the GitHub release
+(function () {
+  const btn = $('dlBtn'); if (!btn) return;
+  if (window.GILLA_DESKTOP) { btn.hidden = true; return; }   // already in the app
+  const BASE = 'https://github.com/a16277/gilla-webxr/releases/latest/download/';
+  const FILES = [
+    { os: 'WINDOWS', ext: '(.exe)', file: 'Gilla-WebXR-Setup.exe', match: /Win/i },
+    { os: 'MACOS', ext: '(.dmg)', file: 'Gilla-WebXR-macOS.dmg', match: /Mac/i },
+    { os: 'LINUX', ext: '(.AppImage)', file: 'Gilla-WebXR-Linux.AppImage', match: /Linux|X11/i },
+  ];
+  const ua = navigator.userAgent, plat = navigator.platform || '';
+  const mine = FILES.find(f => f.match.test(plat) || f.match.test(ua));
+  let ov = null;
+  btn.addEventListener('click', () => {
+    if (ov) { ov.remove(); ov = null; return; }
+    ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(2,5,12,.72);backdrop-filter:blur(3px)';
+    const box = document.createElement('div');
+    box.style.cssText = 'width:min(92vw,420px);display:flex;flex-direction:column;gap:10px;padding:18px;background:#070b14;border:3px solid var(--bar-off)';
+    box.innerHTML = '<h2 style="margin:0 0 6px;text-align:center;font:700 clamp(18px,4vmin,26px) Silkscreen,\'Courier New\',monospace;letter-spacing:.1em;color:var(--blue1)">DOWNLOAD PC APP</h2>';
+    for (const f of FILES) {
+      const a = document.createElement('a');
+      a.href = BASE + f.file; a.className = 'pbtn' + (f === mine ? ' primary' : ''); a.style.textDecoration = 'none';
+      a.textContent = f.os + ' ' + f.ext + (f === mine ? '  - YOUR PC' : '');
+      a.setAttribute('download', ''); box.appendChild(a);
+    }
+    const note = document.createElement('div');
+    note.style.cssText = 'color:#8a96a8;font:400 10px Silkscreen,\'Courier New\',monospace;text-align:center;letter-spacing:.04em;line-height:1.7;margin-top:4px';
+    note.innerHTML = 'NOT SIGNED: ON WINDOWS CLICK "MORE INFO" &gt; "RUN ANYWAY".<br>ON MAC: RIGHT-CLICK &gt; OPEN.';
+    box.appendChild(note);
+    const close = document.createElement('button'); close.className = 'pbtn'; close.textContent = 'CLOSE';
+    close.addEventListener('click', () => { ov.remove(); ov = null; }); box.appendChild(close);
+    ov.appendChild(box); ov.addEventListener('click', e => { if (e.target === ov) { ov.remove(); ov = null; } });
+    document.body.appendChild(ov);
+  });
+})();
 addEventListener('keydown', e => { if (e.code === 'Escape' && PAUSE.isOpen() && PAUSE.fromMenu) { if (PAUSE.page !== 'settings') PAUSE.show('settings'); else PAUSE.close(); } }, true);
 window.gillaBoot?.onReady(() => { $('playBtn').disabled = INUSE.on; });
 setupTouch();

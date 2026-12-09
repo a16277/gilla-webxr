@@ -33,8 +33,18 @@
     },
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "icon.ico"
     },
@@ -44,25 +54,31 @@
         "zip"
       ],
       "icon": "icon.png",
-      "category": "public.app-category.games"
+      "category": "public.app-category.games",
+      "artifactName": "Gilla-WebXR-macOS.${ext}"
     },
     "linux": {
       "target": [
         "AppImage"
       ],
       "icon": "icon.png",
-      "category": "Game"
+      "category": "Game",
+      "artifactName": "Gilla-WebXR-Linux.${ext}"
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Gilla-WebXR-Setup.${ext}"
     },
     "extraResources": [
       {
         "from": "app",
         "to": "app"
       }
-    ]
+    ],
+    "portable": {
+      "artifactName": "Gilla-WebXR-Windows-Portable.${ext}"
+    }
   },
   "repository": {
     "type": "git",
