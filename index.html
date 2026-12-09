@@ -317,8 +317,8 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
     if (renderer.xr.isPresenting || document.hidden) return;
     const cur = renderer.getPixelRatio(), top = Math.min(devicePixelRatio, PR_CAP);
     let next = cur;
-    if (fps < 40 && cur > 0.6) { next = Math.max(0.6, cur - 0.15); calm = 0; }
-    else if (fps > 56 && cur < top) { if (++calm >= 3) { next = Math.min(top, cur + 0.1); calm = 0; } }
+    if (fps < 40 && cur > 0.75) { next = Math.max(0.75, cur - 0.1); calm = 0; }
+    else if (fps > 50 && cur < top) { if (++calm >= 2) { next = Math.min(top, cur + 0.1); calm = 0; } }
     else calm = 0;
     if (cur > top) next = top;
     if (Math.abs(next - cur) > 0.01) renderer.setPixelRatio(next);
@@ -430,7 +430,7 @@ function loadTex(url, srgb = true) {
   const key = url + srgb;
   if (!texCache.has(key)) {
     const t = new THREE.Texture();
-    queueImage(url, img => { const bmp = typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap; t.flipY = !bmp; t.image = img; t.needsUpdate = true; for (const c of texClones.get(t) || []) { c.source = t.source; c.flipY = t.flipY; c.needsUpdate = true; } texClones.delete(t); });
+    queueImage(url, img => { const bmp = typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap; t.flipY = !bmp; t.image = img; t.needsUpdate = true; for (const c of texClones.get(t) || []) { c.source = t.source; c.flipY = t.flipY; c.needsUpdate = true; try { renderer.initTexture(c); } catch { } } texClones.delete(t); try { renderer.initTexture(t); } catch { } });
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
@@ -678,6 +678,11 @@ async function heavySlot() {
     await sleep(gap - (now - heavyAt) + 1);
   }
 }
+function warmUp(g) {   // desenhado uma vez mesmo atrás de ti: a geometria vai já para a placa gráfica, não quando te viras
+  const list = [];
+  g.traverse(o => { if (o.isMesh && !o.isReflector && o.frustumCulled) { o.frustumCulled = false; list.push(o); } });
+  setTimeout(() => { for (const o of list) o.frustumCulled = true; }, 400);
+}
 async function loadRenderCell(name) {
   const rec = { state: 'loading', group: null };
   renderCells.set(name, rec);
@@ -689,7 +694,10 @@ async function loadRenderCell(name) {
     await heavySlot(); if (rec.state === 'cancel') return;
     const g = buildGroup(META.cells[name], buf); splitByDepth(g, name);
     g.matrixAutoUpdate = false;
+    try { await renderer.compileAsync(g, camera, scene); } catch (e) { }   // os shaders ficam prontos já (não ao virares para eles)
+    if (rec.state === 'cancel') return;
     scene.add(g);
+    warmUp(g);
     for (const m of [...g.children]) if (m.userData.mirror) { try { makeMirror(m, g); } catch (e) { console.warn('mirror', e); } }   // a mirror that fails leaves a plain wall
     dropAfterUpload(g);
     rec.group = g; rec.state = 'ready';
@@ -12018,7 +12026,7 @@ function startPlaying() {
   if (localApe) localApe.tiltFollow = MODE === 'vr' ? APE.json.fit.bodyTiltFollow : 0.15;
   if (localApe) localApe.setHeadVisible(false);
   $('touch').hidden = MODE !== 'mobile';
-  if (MODE === 'mobile') { PR_CAP = Math.min(PR_CAP, 1.25); renderer.setPixelRatio(Math.min(devicePixelRatio, PR_CAP)); VIEW_DIST = LOW ? 45 : 50; camera.far = VIEW_DIST; camera.fov = 80; camera.updateProjectionMatrix(); }
+  if (MODE === 'mobile') { PR_CAP = Math.min(PR_CAP, 1.25); renderer.setPixelRatio(Math.min(devicePixelRatio, PR_CAP)); VIEW_DIST = 50; camera.far = VIEW_DIST; camera.fov = 80; camera.updateProjectionMatrix(); }
   rig.position.set(0, 0, 0); rig.quaternion.identity();
   const sp = baseSpawn(); teleport(sp.pos, sp.fwd);
   updateLookHint();
