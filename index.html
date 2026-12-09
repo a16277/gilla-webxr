@@ -69,13 +69,8 @@
   #jumpBtn { width: 88px; height: 88px; right: max(22px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); }
   #menuBtn { right: max(128px, calc(env(safe-area-inset-right) + 106px)); bottom: max(34px, env(safe-area-inset-bottom)); }
   #rhBtn { right: max(40px, calc(env(safe-area-inset-right) + 18px)); bottom: max(134px, calc(env(safe-area-inset-bottom) + 108px)); }
-  #dot { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; display: none; z-index: 5; pointer-events: none;
-    background:
-      linear-gradient(#fff,#fff) 50% 0/2px 7px no-repeat,
-      linear-gradient(#fff,#fff) 50% 100%/2px 7px no-repeat,
-      linear-gradient(#fff,#fff) 0 50%/7px 2px no-repeat,
-      linear-gradient(#fff,#fff) 100% 50%/7px 2px no-repeat;
-    filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+  #dot { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; display: none; z-index: 5; pointer-events: none;
+    background: #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.65), 0 0 4px rgba(0,0,0,.5); }
 </style>
 
 <script>
@@ -1183,6 +1178,8 @@ const PC_ACTIONS = [   // [action, label, default key]
   ['ray', 'FREEZE RAY', 'KeyF'], ['drop', 'DROP TOOL', 'KeyG'], ['mods', 'MOD MENU', 'ShiftRight'],
 ];
 const PC_DEFAULT = Object.fromEntries(PC_ACTIONS.map(a => [a[0], a[2]]));
+let CROSSHAIR = (() => { try { return localStorage.getItem('gilla.cross') !== '0'; } catch { return true; } })();
+let SPATIAL = (() => { try { const v = localStorage.getItem('gilla.spatial'); if (v === '1') return true; if (v === '0') return false; } catch { } return !LOW; })();
 const pcBind = a => PCSET.binds[a] || PC_DEFAULT[a];
 function keyName(c) {
   if (!c) return '-';
@@ -1271,7 +1268,11 @@ const PAUSE = {
 #pause .pbtn.primary:hover{background:#8ddcff}
 #pause .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;background:rgba(0,0,0,.85);border:4px solid #fff;box-shadow:2px 2px 0 4px #000;color:#fff;font-size:clamp(15px,2.3vmin,19px);letter-spacing:.5px;animation:pxRight .55s 1 ease}
 #pause .row span.v{color:#5ec8ff;min-width:46px;text-align:right}
-#pause input[type=range]{flex:1;accent-color:#5ec8ff;min-width:90px;height:5px;cursor:pointer}
+#pause input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:90px;height:22px;background:transparent;cursor:pointer}
+#pause input[type=range]::-webkit-slider-runnable-track{height:7px;background:#06121f;border:2px solid #fff;border-radius:7px}
+#pause input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin-top:-8px;background:#5ec8ff;border:2px solid #fff;border-radius:50%;box-shadow:1px 1px 0 2px #000}
+#pause input[type=range]::-moz-range-track{height:7px;background:#06121f;border:2px solid #fff;border-radius:7px}
+#pause input[type=range]::-moz-range-thumb{width:16px;height:16px;background:#5ec8ff;border:2px solid #fff;border-radius:50%;box-shadow:1px 1px 0 2px #000}
 #pause input[type=text]{flex:1;min-width:90px;padding:8px 10px;background:#06121f;border:3px solid #5ec8ff;color:#fff;font-family:inherit;font-style:italic;font-size:19px;letter-spacing:.5px}
 #pause input[type=text]:focus{outline:none;border-color:#8ddcff}
 #pause .key{min-width:112px;padding:7px 10px;background:#06121f;border:3px solid #fff;color:#5ec8ff;font-family:inherit;font-style:italic;font-size:16px;letter-spacing:.5px;cursor:pointer;box-shadow:2px 2px 0 2px #000;transition:background .12s,border-color .12s}
@@ -1341,6 +1342,8 @@ const PAUSE = {
       slider('MOUSE SENSITIVITY', 0.02, 3, 0.01, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
       slider('FIELD OF VIEW', 45, 110, 1, () => PCSET.fov, v => { PCSET.fov = v; pcApplyFov(); }, v => String(Math.round(v)));
       slider('SOUND', 0, 1, 0.05, () => (PCSET.volume != null ? PCSET.volume : 1), v => { PCSET.volume = v; try { master.gain.value = v; } catch { } }, v => Math.round(v * 100) + '%');
+      const sp = btn('8D AUDIO: ' + (SPATIAL ? 'ON' : 'OFF'), () => { SPATIAL = !SPATIAL; try { localStorage.setItem('gilla.spatial', SPATIAL ? '1' : '0'); } catch { } sp.textContent = '8D AUDIO: ' + (SPATIAL ? 'ON' : 'OFF'); });
+      const ch = btn('CROSSHAIR: ' + (CROSSHAIR ? 'ON' : 'OFF'), () => { CROSSHAIR = !CROSSHAIR; try { localStorage.setItem('gilla.cross', CROSSHAIR ? '1' : '0'); } catch { } ch.textContent = 'CROSSHAIR: ' + (CROSSHAIR ? 'ON' : 'OFF'); updateLookHint(); });
       const srvRow = add('<label class="row">SERVER<input type="text" spellcheck="false" autocomplete="off" placeholder="https://your-server.onrender.com"></label>');
       const si = srvRow.querySelector('input'); try { si.value = localStorage.getItem('gilla.server') || ''; } catch { }
       const applySrv = () => { const v = si.value.trim().replace(/\/+$/, ''); let cur = ''; try { cur = localStorage.getItem('gilla.server') || ''; } catch { } if (v === cur) return; try { if (v) localStorage.setItem('gilla.server', v); else localStorage.removeItem('gilla.server'); } catch { } this.note(v ? 'SERVER SAVED - RELOADING...' : 'SERVER CLEARED - RELOADING...'); setTimeout(() => { try { location.reload(); } catch { } }, 800); };
@@ -1423,7 +1426,7 @@ function pokeAim(cx, cy) {   // forgiving poke: try the crosshair, then a ring a
   for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0]]) if (pressAt(cx + dx * r2, cy + dy * r2)) return true;
   return false;
 }
-function updateLookHint() { $('dot').style.display = playing && MODE === 'pc' && !renderer.xr.isPresenting && pcLocked() ? 'block' : 'none'; updateCtips(); }   // (the crosshair)
+function updateLookHint() { $('dot').style.display = CROSSHAIR && playing && MODE === 'pc' && !renderer.xr.isPresenting && pcLocked() ? 'block' : 'none'; updateCtips(); }   // (the crosshair)
 let ctipsEl = null, ctipsHidden = false;
 try { ctipsHidden = localStorage.getItem('gilla.tips') === '0'; } catch { }
 addEventListener('keydown', e => {   // H hides / shows the control tips
@@ -11907,7 +11910,7 @@ function updateListener() {
   else { L.setPosition(h.x, h.y, h.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
 }
 function makePanner(ref = 1, max = 30) {
-  const p = audio.createPanner(); p.panningModel = LOW ? 'equalpower' : 'HRTF'; /* HRTF gasta muito CPU num tablet */ p.distanceModel = 'inverse'; p.refDistance = ref; p.maxDistance = max; p.rolloffFactor = 1.4; return p;
+  const p = audio.createPanner(); p.panningModel = SPATIAL ? 'HRTF' : 'equalpower'; /* HRTF gasta muito CPU num tablet */ p.distanceModel = 'inverse'; p.refDistance = ref; p.maxDistance = max; p.rolloffFactor = 1.4; return p;
 }
 async function sfx(url, pos, vol = 1) {
   const buf = await buffer(url); if (!buf) return;
