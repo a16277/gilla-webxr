@@ -63,5 +63,9 @@
         "to": "app"
       }
     ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/a16277/gilla-webxr.git"
   }
 }
