@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Gilla WebXR</title>
+<title>Gilla</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0a0e18">
 <link rel="icon" href="favicon.png" sizes="32x32" type="image/png">
@@ -25,6 +25,9 @@
   /* loading screen: the video plays full screen while everything downloads; logo + bar along the bottom */
   #bootVid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 0; opacity: 0; transition: opacity .6s; pointer-events: none; }
   #bootVid.on { opacity: 1; }
+  #bootBy { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 0; right: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 7px; pointer-events: none; font: 600 clamp(9px, 1.5vmin, 13px) ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: rgba(255,255,255,.82); text-shadow: 0 1px 6px rgba(0,0,0,.8); letter-spacing: .4px; }
+  #bootBy img { width: clamp(14px, 2.2vmin, 20px); height: clamp(14px, 2.2vmin, 20px); object-fit: contain; border-radius: 4px; }
+  #bootBy .net { color: #ff6a6a; font-weight: 800; }
   #bootScrim { position: absolute; left: 0; right: 0; bottom: 0; height: 34vh; z-index: 1; pointer-events: none; background: linear-gradient(to top, rgba(0,0,8,.92) 0%, rgba(0,0,8,.6) 45%, rgba(0,0,8,0) 100%); }
   #bootBar { opacity: 0; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; align-items: center; gap: clamp(12px, 3vmin, 28px); padding: clamp(12px, 3.2vmin, 30px) clamp(14px, 4vmin, 40px); padding-bottom: max(clamp(12px, 3.2vmin, 30px), env(safe-area-inset-bottom)); pointer-events: none; }
   #bootLogo { flex: none; width: clamp(56px, 10vmin, 96px); height: clamp(56px, 10vmin, 96px); border-radius: 8%; background: #000; image-rendering: pixelated; image-rendering: crisp-edges; box-shadow: 0 6px 24px rgba(0,0,0,.6); }
@@ -112,6 +115,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 <div id="boot">
   <video id="bootVid" muted playsinline loop preload="auto" src="assets/video/loading.mp4"></video>
   <div id="bootScrim"></div>
+  <div id="bootBy"><span>MADE BY</span><img src="assets/tex/caos.png" alt=""><span class="net">CAOS NETWORK</span></div>
   <div id="bootBar"><canvas id="bootLogo" width="160" height="160"></canvas><div id="bootProg"><div id="bootRow"><span id="bootLabel">LOADING</span><span id="bootPct">0%</span></div><div id="bootTrack"></div></div></div>
   <canvas id="bootCanvas" width="576" height="726"></canvas>
   <div id="menu">
@@ -1197,7 +1201,9 @@ function pcKeyFilter(e) {
 addEventListener('keydown', pcKeyFilter, true); addEventListener('keyup', pcKeyFilter, true);
 
 const pcLocked = () => document.pointerLockElement === renderer.domElement;
-let pcNoLock = false, pcUnlockAt = 0, pcEverLocked = false, pcLegacy = false;
+let pcNoLock = false, pcUnlockAt = 0, pcEverLocked = false, pcLegacy = false, pcIntentionalUnlock = false;
+function pcUnlockFor() { pcIntentionalUnlock = true; try { document.exitPointerLock && document.exitPointerLock(); } catch { } }
+function pcRelock() { if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcNoLock && !pcLocked()) lockPointer(); }
 function pcLockFailed() {
   if (!pcEverLocked) { pcNoLock = true; if (PAUSE.isOpen() && PAUSE.resuming) PAUSE.close(); }   // this browser won't lock the mouse: drag to look
   else if (PAUSE.isOpen()) PAUSE.note('THE BROWSER SAID WAIT - CLICK RESUME AGAIN');   // (too soon after ESC)
@@ -1212,7 +1218,7 @@ function lockPointer() {   // raw mouse (no system acceleration) where the brows
 }
 document.addEventListener('pointerlockchange', () => {
   if (pcLocked()) { pcEverLocked = true; PAUSE.resuming = false; PAUSE.close(); }
-  else { pcUnlockAt = performance.now(); keys.clear(); if (playing && MODE === 'pc' && !renderer.xr.isPresenting) PAUSE.open(); }
+  else { pcUnlockAt = performance.now(); keys.clear(); if (pcIntentionalUnlock) { pcIntentionalUnlock = false; } else if (playing && MODE === 'pc' && !renderer.xr.isPresenting) PAUSE.open(); }
   updateLookHint();
 });
 document.addEventListener('pointerlockerror', () => { if (pcLegacy) pcLockFailed(); });
@@ -1242,18 +1248,34 @@ const PAUSE = {
   build() {
     if (this.el) return;
     const st = document.createElement('style');
-    st.textContent = `#pause{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(2,5,12,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+    st.textContent = `#pause{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 #pause[hidden]{display:none}
-#pause .box{width:min(92vw,460px);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:18px;background:#070b14;border:3px solid var(--bar-off)}
-#pause h2{margin:0 0 6px;text-align:center;font:700 clamp(20px,4vmin,30px) Silkscreen,"Courier New",monospace;letter-spacing:.12em;color:var(--blue1)}
-#pause .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:2px solid var(--bar-off);color:#dfefff;font:700 13px Silkscreen,"Courier New",monospace;letter-spacing:.06em}
-#pause .row span.v{color:var(--blue1);min-width:42px;text-align:right}
-#pause input[type=range]{flex:1;accent-color:#3caaff;min-width:90px}
-#pause input[type=text]{flex:1;min-width:90px;padding:7px 9px;background:#0d1626;border:2px solid #2a3a58;color:#fff;font:700 14px Silkscreen,"Courier New",monospace;letter-spacing:.08em}
-#pause input[type=text]:focus{outline:none;border-color:var(--blue1)}
-#pause .key{min-width:96px;padding:6px 8px;background:#0d1626;border:2px solid #2a3a58;color:var(--blue1);font:700 12px Silkscreen,"Courier New",monospace;cursor:pointer}
-#pause .key.wait{color:#021530;background:var(--blue1)}
-#pause .hint{color:#8a96a8;font:400 11px Silkscreen,"Courier New",monospace;text-align:center;letter-spacing:.04em;line-height:1.6}`;
+#pause .box{width:min(94vw,440px);max-height:88vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:20px;background:#313338;border:1px solid #232428;border-radius:16px;box-shadow:0 12px 48px rgba(0,0,0,.55);scrollbar-width:thin;scrollbar-color:#1a1b1e transparent}
+#pause .box::-webkit-scrollbar{width:8px}
+#pause .box::-webkit-scrollbar-track{background:transparent;margin:6px 0}
+#pause .box::-webkit-scrollbar-thumb{background:#1a1b1e;border-radius:8px}
+#pause .box::-webkit-scrollbar-thumb:hover{background:#0e0f11}
+#pause h2{margin:2px 0 10px;text-align:center;font-size:22px;font-weight:700;color:#f2f3f5}
+#pause .pbtn{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 16px;border-radius:8px;background:#4e5058;color:#fff;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
+#pause .pbtn:hover{background:#6d6f78}
+#pause .pbtn.primary{background:#5865f2}
+#pause .pbtn.primary:hover{background:#4752c4}
+#pause .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:8px;background:#2b2d31;color:#dbdee1;font-size:14px;font-weight:500}
+#pause .row span.v{color:#fff;font-weight:600;min-width:42px;text-align:right}
+#pause input[type=range]{flex:1;accent-color:#5865f2;min-width:90px;height:4px;cursor:pointer}
+#pause input[type=text]{flex:1;min-width:90px;padding:9px 11px;background:#1e1f22;border:1px solid #1e1f22;border-radius:6px;color:#fff;font-size:15px;font-weight:600;font-family:inherit}
+#pause input[type=text]:focus{outline:none;border-color:#5865f2}
+#pause .key{min-width:104px;padding:8px 10px;background:#1e1f22;border:1px solid #3f4147;border-radius:6px;color:#dbdee1;font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;transition:background .12s,border-color .12s}
+#pause .key:hover{background:#2b2d31;border-color:#5865f2}
+#pause .key.wait{color:#fff;background:#5865f2;border-color:#5865f2}
+#pause .hint{color:#949ba4;font-size:12px;font-weight:500;text-align:center;line-height:1.7;margin-top:4px}
+#ctips{position:fixed;left:14px;bottom:14px;z-index:8;padding:10px 12px;background:rgba(30,31,34,.82);border:1px solid rgba(255,255,255,.08);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#dbdee1;pointer-events:none;display:none}
+#ctips.on{display:block}
+#ctips .hd{color:#949ba4;font-size:10px;font-weight:700;letter-spacing:.6px;margin-bottom:6px}
+#ctips .r{display:flex;align-items:center;gap:8px;margin:4px 0;white-space:nowrap;font-size:12px;font-weight:500}
+#ctips .ks{display:inline-flex;gap:3px}
+#ctips .k{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;background:#1e1f22;border:1px solid #3f4147;border-bottom-width:2px;border-radius:5px;color:#fff;font-size:11px;font-weight:700}
+#ctips .t{color:#b5bac1}`;
     document.head.appendChild(st);
     const el = document.createElement('div'); el.id = 'pause'; el.hidden = true;
     el.innerHTML = '<div class="box"></div>';
@@ -1261,9 +1283,9 @@ const PAUSE = {
     document.body.appendChild(el); this.el = el;
   },
   fromMenu: false,
-  open() { this.fromMenu = false; this.build(); this.el.hidden = false; this.show('main'); },
+  open() { this.fromMenu = false; this.build(); this.el.hidden = false; this.show('main'); updateCtips(); },
   openMenuSettings() { this.fromMenu = true; this.build(); this.el.hidden = false; this.show('settings'); },
-  close() { if (!this.el) return; this.waiting = null; this.el.hidden = true; },
+  close() { if (!this.el) return; this.waiting = null; this.el.hidden = true; updateCtips(); },
   resuming: false,
   resume() { if (pcNoLock) { this.close(); return; } this.resuming = true; lockPointer(); },   // (it closes once the mouse is locked)
   note(t) { const h = this.el && this.el.querySelector('.hint'); if (h) { h.textContent = t; h.style.color = 'rgb(255,214,120)'; } },
@@ -1357,7 +1379,32 @@ function pressAt(x, y) {   // the ray under a click or tap presses the first key
   }
   clickInteractive(rc.ray.origin, rc.ray.direction);
 }
-function updateLookHint() { $('dot').style.display = playing && MODE === 'pc' && !renderer.xr.isPresenting && pcLocked() ? 'block' : 'none'; }   // (the crosshair)
+function updateLookHint() { $('dot').style.display = playing && MODE === 'pc' && !renderer.xr.isPresenting && pcLocked() ? 'block' : 'none'; updateCtips(); }   // (the crosshair)
+let ctipsEl = null;
+function chip(code) { return '<span class="k">' + keyName(code) + '</span>'; }
+function updateCtips() {   // the little control hints, bottom-left, while playing on PC (like Minecraft's)
+  const show = playing && MODE === 'pc' && !renderer.xr.isPresenting && !(typeof PAUSE !== 'undefined' && PAUSE.isOpen()) && !(typeof ModMenu !== 'undefined' && ModMenu.open);
+  if (!ctipsEl) {
+    const cs = document.createElement('style');
+    cs.textContent = '#ctips{position:fixed;left:14px;bottom:14px;z-index:8;padding:10px 12px;background:rgba(30,31,34,.82);border:1px solid rgba(255,255,255,.08);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#dbdee1;pointer-events:none;display:none}' +
+      '#ctips.on{display:block}#ctips .hd{color:#949ba4;font-size:10px;font-weight:700;letter-spacing:.6px;margin-bottom:6px}' +
+      '#ctips .r{display:flex;align-items:center;gap:8px;margin:4px 0;white-space:nowrap;font-size:12px;font-weight:500}' +
+      '#ctips .ks{display:inline-flex;gap:3px}#ctips .t{color:#b5bac1}' +
+      '#ctips .k{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;background:#1e1f22;border:1px solid #3f4147;border-bottom-width:2px;border-radius:5px;color:#fff;font-size:11px;font-weight:700}';
+    document.head.appendChild(cs);
+    ctipsEl = document.createElement('div'); ctipsEl.id = 'ctips'; document.body.appendChild(ctipsEl);
+  }
+  ctipsEl.classList.toggle('on', !!show);
+  if (!show) return;
+  const move = '<span class="ks">' + chip(pcBind('fwd')) + chip(pcBind('left')) + chip(pcBind('back')) + chip(pcBind('right')) + '</span>';
+  ctipsEl.innerHTML = '<div class="hd">CONTROLS</div>' +
+    '<div class="r">' + move + '<span class="t">Move</span></div>' +
+    '<div class="r"><span class="k">Mouse</span><span class="t">Look</span></div>' +
+    '<div class="r"><span class="k">Click</span><span class="t">Use / poke</span></div>' +
+    '<div class="r">' + chip(pcBind('jump')) + '<span class="t">Jump</span></div>' +
+    '<div class="r">' + chip(pcBind('run')) + '<span class="t">Run</span></div>' +
+    '<div class="r"><span class="k">Esc</span><span class="t">Menu</span></div>';
+}
 function readKeys() {
   const k = c => keys.has(c);
   input.x = ((k('KeyD') || k('ArrowRight')) ? 1 : 0) - ((k('KeyA') || k('ArrowLeft')) ? 1 : 0);
@@ -2661,15 +2708,9 @@ function sendProfile() { net.send({ t: 'profile', name: profile.name, color: col
 // ---- GillaUpdateBoard: the credits (it was What's New), a page at a time (UP / DOWN). The first line is the heading;
 //      '# ' lines are bold; long lines wrap.
 const CREDITS = [
-  'THANK YOU!',
-  'Thank you so much to the people that have helped work on this game. I\'ve had so much fun working on this game so far, and I plan on working on it more!',
+  'Caos Network',
   '',
-  '# Kaos : Main Dev',
-  '# chickenthumbnails : Main Modeler',
-  '',
-  'Please support chickenthumbnails by buying Gilla thumbnails at:',
-  '# https://www.behance.net/chickenthumbnails',
-  'They\'re 10 bucks!',
+  '# Caos Network',
 ].join('\n');
 class UpdateBoard {
   constructor(u) {
@@ -3420,7 +3461,7 @@ function linkPanel(url) {   // the browser stopped the new tab (no tap to open i
     p.addEventListener('mousedown', e => { if (e.target === p) hide(); });   // click outside closes
     addEventListener('keydown', e => { if (e.code === 'Escape' && !p.hidden) { e.stopImmediatePropagation(); hide(); } }, true);
   }
-  try { document.exitPointerLock && document.exitPointerLock(); } catch { }   // free the cursor so the buttons are clickable
+  if (typeof pcUnlockFor === 'function') pcUnlockFor(); else try { document.exitPointerLock && document.exitPointerLock(); } catch { }   // free the cursor so the buttons are clickable
   p.querySelector('#linkGo').href = url; p.hidden = false;
 }
 class LinkButton {
@@ -4258,8 +4299,8 @@ const ModMenu = {
     P.show();
     if (!this.mesh) { this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), P.mat); this.mesh.renderOrder = 15; scene.add(this.mesh); }
   },
-  toggleOpen() { if (this.open) this.close(); else { if (!this.pages().length) { Toast.show(0, 'NO MOD MENU', 'GET ONE AT THE MENU STANDS', true); return; } this.open = true; this.draw(); this.mesh.visible = true; } },
-  close() { this.open = false; if (this.mesh) this.mesh.visible = false; },
+  toggleOpen() { if (this.open) this.close(); else { if (!this.pages().length) { Toast.show(0, 'NO MOD MENU', 'GET ONE AT THE MENU STANDS', true); return; } this.open = true; if (typeof pcUnlockFor === 'function' && MODE === 'pc' && !renderer.xr.isPresenting) pcUnlockFor(); this.draw(); this.mesh.visible = true; } },
+  close() { this.open = false; if (this.mesh) this.mesh.visible = false; if (typeof pcRelock === 'function') pcRelock(); },
   press(px, py) {   // a poke at pixel (px, py) of the panel
     if (clock.t - this.pressedAt < 0.3) return;
     const pages = this.pages(), p = pages[this.page]; if (!p) return;

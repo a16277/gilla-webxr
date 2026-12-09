@@ -1,8 +1,8 @@
 {
   "name": "gilla-webxr-desktop",
-  "productName": "Gilla WebXR",
+  "productName": "Gilla",
   "version": "1.0.0",
-  "description": "Gilla WebXR - desktop app",
+  "description": "Gilla - desktop app",
   "main": "main.js",
   "author": "a16277",
   "license": "MIT",
@@ -19,7 +19,7 @@
   },
   "build": {
     "appId": "net.endlock.gilla",
-    "productName": "Gilla WebXR",
+    "productName": "Gilla",
     "files": [
       "main.js",
       "preload.js",

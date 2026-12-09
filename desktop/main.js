@@ -1,5 +1,5 @@
-// Gilla WebXR - desktop app (Electron). Runs the game bundled inside it and adds a settings menu
-// (graphics quality, fullscreen) and "Playing Gilla WebXR" on Discord.
+// Gilla - desktop app (Electron). Runs the game bundled inside it and adds a settings menu
+// (graphics quality, fullscreen) and "Playing Gilla" on Discord.
 const { app, BrowserWindow, Menu, shell, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -18,7 +18,9 @@ const WEBSIM_URL = 'https://websim.com/@_1_/gilla-webxr';
 const cfgPath = () => path.join(app.getPath('userData'), 'settings.json');
 function loadCfg() { try { return JSON.parse(fs.readFileSync(cfgPath(), 'utf8')); } catch { return {}; } }
 function saveCfg(c) { try { fs.writeFileSync(cfgPath(), JSON.stringify(c)); } catch {} }
-let cfg = Object.assign({ quality: 'auto', fullscreen: true }, loadCfg());
+let cfg = Object.assign({ quality: 'auto', fullscreen: true, ramMB: 0 }, loadCfg());
+// RAM limit (like Minecraft's allocation): caps the JS heap. 0 = automatic (no cap). Must be set before the app is ready.
+if (cfg.ramMB && cfg.ramMB >= 512) app.commandLine.appendSwitch('js-flags', '--max-old-space-size=' + cfg.ramMB);
 
 function gameURL() {
   const q = { low1: '?low=1', low2: '?low=2', normal: '?low=0' }[cfg.quality] || '';
@@ -45,6 +47,7 @@ function createWindow() {
 
 function buildMenu() {
   const qItem = (label, val) => ({ label, type: 'radio', checked: cfg.quality === val, click: () => { cfg.quality = val; saveCfg(cfg); if (win) win.loadURL(gameURL()); } });
+  const ramItem = (label, mb) => ({ label, type: 'radio', checked: (cfg.ramMB || 0) === mb, click: () => { cfg.ramMB = mb; saveCfg(cfg); const { dialog } = require('electron'); dialog.showMessageBox(win, { type: 'info', message: 'RAM set to ' + (mb ? (mb / 1024) + ' GB' : 'Automatic'), detail: 'The app will restart to apply it.', buttons: ['OK'] }).then(() => { app.relaunch(); app.exit(0); }); } });
   const menu = Menu.buildFromTemplate([
     { label: 'Game', submenu: [
       { label: 'Fullscreen', type: 'checkbox', checked: !!cfg.fullscreen, accelerator: 'F11', click: m => { cfg.fullscreen = m.checked; saveCfg(cfg); if (win) win.setFullScreen(m.checked); } },
@@ -58,6 +61,13 @@ function buildMenu() {
       qItem('Low', 'low1'),
       qItem('Very low (weak PC / laptop)', 'low2'),
     ] },
+    { label: 'RAM', submenu: [
+      ramItem('Automatic (recommended)', 0),
+      ramItem('1 GB', 1024),
+      ramItem('2 GB', 2048),
+      ramItem('4 GB', 4096),
+      ramItem('8 GB', 8192),
+    ] },
     { label: 'Controls', submenu: [
       { label: 'Controls are in the in-game menu', enabled: false },
     ] },
@@ -69,14 +79,14 @@ function buildMenu() {
   Menu.setApplicationMenu(menu);
 }
 
-// ---- Discord: "Playing Gilla WebXR"
+// ---- Discord: "Playing Gilla"
 function startDiscord() {
   if (!DISCORD_ID) return;
   let RPC; try { RPC = require('discord-rpc'); } catch { return; }
   const client = new RPC.Client({ transport: 'ipc' });
   const since = Date.now();
   client.on('ready', () => {
-    client.setActivity({ details: 'Playing Gilla WebXR', state: 'endlock.net', startTimestamp: since, largeImageKey: 'icon', largeImageText: 'Gilla WebXR', instance: false }).catch(() => {});
+    client.setActivity({ details: 'Playing Gilla', state: 'endlock.net', startTimestamp: since, largeImageKey: 'icon', largeImageText: 'Gilla', instance: false }).catch(() => {});
   });
   client.login({ clientId: DISCORD_ID }).catch(() => {});   // Discord not running: ignore
 }
