@@ -116,6 +116,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
     <button id="micBtn" class="pbtn mic"><svg viewBox="0 0 8 8" fill="currentColor"><rect x="3" y="0" width="2" height="1"/><rect x="2" y="1" width="4" height="3"/><rect x="3" y="4" width="2" height="1"/><rect x="1" y="3" width="1" height="2"/><rect x="6" y="3" width="1" height="2"/><rect x="2" y="5" width="4" height="1"/><rect x="3" y="6" width="2" height="1"/><rect x="2" y="7" width="4" height="1"/></svg><span id="micText">MIC ON</span></button>
     <div class="meter" id="micMeter" hidden></div>
     <button id="installBtn" class="pbtn" hidden><svg viewBox="0 0 8 8" fill="currentColor"><rect x="3" y="0" width="2" height="4"/><rect x="1" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="0" y="5" width="8" height="2"/></svg><span id="installText">INSTALL APP</span></button>
+    <button id="settingsBtn" class="pbtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M3 0h2v1h1v1h1v2H6v1H5v1H3V5H2V4H0V2h2V1h1z"/><rect x="3" y="3" width="2" height="2"/></svg>SETTINGS</button>
     <button id="playBtn" class="pbtn primary" disabled><span id="playIcon"></span><span id="playText">LOADING</span></button>
   </div>
 </div>
@@ -1147,6 +1148,7 @@ const walk = { head: 0.78, bodyYaw: 0, fresh: true, ctrlInv: null, airUntil: 0, 
 const DOWN = new THREE.Vector3(0, -1, 0);
 const PRESS_RANGE = 5;   // metres: what a click or tap can reach
 addEventListener('keydown', e => {
+  if (typeof PAUSE !== 'undefined' && PAUSE.isOpen()) return;   // (the settings screen is up: keys are for it)
   if (!playing || MODE !== 'pc') return;
   keys.add(e.code);
   if (e.code === 'Space') { input.jump = true; e.preventDefault(); }
@@ -1242,6 +1244,8 @@ const PAUSE = {
 #pause .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border:2px solid var(--bar-off);color:#dfefff;font:700 13px Silkscreen,"Courier New",monospace;letter-spacing:.06em}
 #pause .row span.v{color:var(--blue1);min-width:42px;text-align:right}
 #pause input[type=range]{flex:1;accent-color:#3caaff;min-width:90px}
+#pause input[type=text]{flex:1;min-width:90px;padding:7px 9px;background:#0d1626;border:2px solid #2a3a58;color:#fff;font:700 14px Silkscreen,"Courier New",monospace;letter-spacing:.08em}
+#pause input[type=text]:focus{outline:none;border-color:var(--blue1)}
 #pause .key{min-width:96px;padding:6px 8px;background:#0d1626;border:2px solid #2a3a58;color:var(--blue1);font:700 12px Silkscreen,"Courier New",monospace;cursor:pointer}
 #pause .key.wait{color:#021530;background:var(--blue1)}
 #pause .hint{color:#8a96a8;font:400 11px Silkscreen,"Courier New",monospace;text-align:center;letter-spacing:.04em;line-height:1.6}`;
@@ -1251,7 +1255,9 @@ const PAUSE = {
     el.addEventListener('mousedown', e => e.stopPropagation());
     document.body.appendChild(el); this.el = el;
   },
-  open() { this.build(); this.el.hidden = false; this.show('main'); },
+  fromMenu: false,
+  open() { this.fromMenu = false; this.build(); this.el.hidden = false; this.show('main'); },
+  openMenuSettings() { this.fromMenu = true; this.build(); this.el.hidden = false; this.show('settings'); },
   close() { if (!this.el) return; this.waiting = null; this.el.hidden = true; },
   resuming: false,
   resume() { if (pcNoLock) { this.close(); return; } this.resuming = true; lockPointer(); },   // (it closes once the mouse is locked)
@@ -1275,11 +1281,19 @@ const PAUSE = {
       add(`<div class="hint">${pcNoLock ? 'DRAG THE MOUSE TO LOOK - ESC: MENU' : 'ESC: MENU - CLICK THE GAME TO GO BACK IN'}</div>`);
     } else if (page === 'settings') {
       add('<h2>SETTINGS</h2>');
+      const nameRow = add('<label class="row">USERNAME<input type="text" maxlength="12" spellcheck="false" autocomplete="off"></label>');
+      const ni = nameRow.querySelector('input'); ni.value = profile.name || '';
+      const applyName = () => { const v = ni.value.trim(); if (v === (profile.name || '')) return; if (!v) { ni.value = profile.name || ''; return; } if (NAMES.badName(v)) { this.note('NAME NOT ALLOWED'); ni.value = profile.name || ''; return; } profile.name = v; try { saveProfile(); } catch {} try { sendProfile(); } catch {} this.note('USERNAME SAVED'); };
+      ni.addEventListener('change', applyName);
+      ni.addEventListener('keydown', e => { if (e.code === 'Escape') { ni.blur(); return; } e.stopPropagation(); if (e.code === 'Enter') { applyName(); ni.blur(); } });
+      ni.addEventListener('keyup', e => e.stopPropagation());
       slider('MOUSE SENSITIVITY', 0.1, 3, 0.05, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
       slider('FIELD OF VIEW', 60, 110, 1, () => PCSET.fov, v => { PCSET.fov = v; pcApplyFov(); }, v => String(Math.round(v)));
       const inv = btn('INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'), () => { PCSET.invertY = !PCSET.invertY; pcSave(); inv.textContent = 'INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'); });
       const hands = btn('HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'), () => { sticksSet(!STICKS.on); hands.textContent = 'HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'); });
-      btn('BACK', () => this.show('main'), true);
+      btn('CONTROLS', () => this.show('controls'));
+      add('<div class="hint"></div>');
+      if (this.fromMenu) btn('CLOSE', () => this.close(), true); else btn('BACK', () => this.show('main'), true);
     } else if (page === 'controls') {
       add('<h2>CONTROLS</h2>');
       add('<div class="row">LOOK AROUND<span class="v">MOUSE</span></div>');
@@ -1294,7 +1308,7 @@ const PAUSE = {
       }
       add('<div class="hint">CLICK A KEY TO CHANGE IT - ESC CANCELS<br>ARROW KEYS ALSO WALK</div>');
       btn('RESET TO DEFAULTS', () => { PCSET.binds = {}; pcSave(); this.show('controls'); });
-      btn('BACK', () => this.show('main'), true);
+      btn('BACK', () => this.show(this.fromMenu ? 'settings' : 'main'), true);
     }
   },
 };
@@ -12284,6 +12298,8 @@ function backToMenu() {
   window.gillaBoot.show();
 }
 $('playBtn').addEventListener('click', enterGame);
+$('settingsBtn')?.addEventListener('click', () => PAUSE.openMenuSettings());
+addEventListener('keydown', e => { if (e.code === 'Escape' && PAUSE.isOpen() && PAUSE.fromMenu) { if (PAUSE.page !== 'settings') PAUSE.show('settings'); else PAUSE.close(); } }, true);
 window.gillaBoot?.onReady(() => { $('playBtn').disabled = INUSE.on; });
 setupTouch();
 preloadMap();
