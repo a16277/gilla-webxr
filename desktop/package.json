@@ -2,7 +2,7 @@
   "name": "gilla-webxr-desktop",
   "productName": "Gilla WebXR",
   "version": "1.0.0",
-  "description": "Gilla WebXR - app de PC",
+  "description": "Gilla WebXR - desktop app",
   "main": "main.js",
   "author": "a16277",
   "license": "MIT",

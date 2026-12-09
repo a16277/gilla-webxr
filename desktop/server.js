@@ -1,4 +1,4 @@
-// Servidor local minúsculo: serve o jogo que vem dentro da app, para funcionar sem internet.
+// Tiny local server: serves the game bundled inside the app, so it works without internet.
 const http = require('http'), fs = require('fs'), path = require('path');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',

@@ -1,1 +1,1 @@
-// Sem ponte para já: o jogo corre tal como no site. (Ficheiro reservado para futuras definições.)
+// No bridge for now: the game runs just like on the website. (Reserved for future settings.)

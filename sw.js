@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || req.headers.has('range')) return;
   const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  if (!path.startsWith('assets/')) return;
+  if (!path.startsWith('assets/') || path.startsWith('assets/video/')) return;   // (the video streams by itself)
 
   if (path === 'assets/map.json') {
     e.respondWith((async () => {
