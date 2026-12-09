@@ -1329,8 +1329,8 @@ const PAUSE = {
       ni.addEventListener('change', applyName);
       ni.addEventListener('keydown', e => { if (e.code === 'Escape') { ni.blur(); return; } e.stopPropagation(); if (e.code === 'Enter') { applyName(); ni.blur(); } });
       ni.addEventListener('keyup', e => e.stopPropagation());
-      slider('MOUSE SENSITIVITY', 0.1, 3, 0.05, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
-      slider('FIELD OF VIEW', 60, 110, 1, () => PCSET.fov, v => { PCSET.fov = v; pcApplyFov(); }, v => String(Math.round(v)));
+      slider('MOUSE SENSITIVITY', 0.02, 3, 0.01, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
+      slider('FIELD OF VIEW', 45, 110, 1, () => PCSET.fov, v => { PCSET.fov = v; pcApplyFov(); }, v => String(Math.round(v)));
       const inv = btn('INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'), () => { PCSET.invertY = !PCSET.invertY; pcSave(); inv.textContent = 'INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'); });
       const hands = btn('HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'), () => { sticksSet(!STICKS.on); hands.textContent = 'HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'); });
       btn('CONTROLS', () => this.show('controls'));
