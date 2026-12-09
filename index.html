@@ -1209,7 +1209,8 @@ addEventListener('keydown', pcKeyFilter, true); addEventListener('keyup', pcKeyF
 const pcLocked = () => document.pointerLockElement === renderer.domElement;
 let pcNoLock = false, pcUnlockAt = 0, pcEverLocked = false, pcLegacy = false, pcIntentionalUnlock = false;
 function pcUnlockFor() { pcIntentionalUnlock = true; try { document.exitPointerLock && document.exitPointerLock(); } catch { } }
-function pcRelock() { if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcNoLock && !pcLocked()) lockPointer(); }
+function pcRelock() { if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcNoLock && !pcLocked() && !needsFreeCursor()) lockPointer(); }
+function needsFreeCursor() { return (typeof ModMenu !== 'undefined' && ModMenu.open) || (typeof DASK !== 'undefined' && DASK.mesh); }
 function pcLockFailed() {
   if (!pcEverLocked) { pcNoLock = true; if (PAUSE.isOpen() && PAUSE.resuming) PAUSE.close(); }   // this browser won't lock the mouse: drag to look
   else if (PAUSE.isOpen()) PAUSE.note('THE BROWSER SAID WAIT - CLICK RESUME AGAIN');   // (too soon after ESC)
@@ -1247,7 +1248,7 @@ addEventListener('keydown', e => {
 });
 // a click back into the game locks the mouse again
 renderer.domElement.addEventListener('mousedown', () => {   // (re)grab the mouse when playing, but never block the click
-  if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcLocked() && !pcNoLock && !PAUSE.isOpen()) lockPointer();
+  if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcLocked() && !pcNoLock && !PAUSE.isOpen() && !needsFreeCursor()) lockPointer();
 }, true);
 
 const PAUSE = {
@@ -1383,7 +1384,7 @@ renderer.domElement.addEventListener('mousedown', e => {
   drag.on = true; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0;
 });
 addEventListener('mousemove', e => {
-  if (!drag.on || MODE !== 'pc' || !playing || pcLocked()) return;   // (locked: the pointer-lock handler looks around)
+  if (!drag.on || MODE !== 'pc' || !playing || pcLocked() || needsFreeCursor()) return;   // (locked / a GUI needs the free cursor)
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   yaw -= dx * 0.005; pitch = THREE.MathUtils.clamp(pitch - dy * 0.005, -1.48, 1.48);
