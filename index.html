@@ -73,6 +73,8 @@
 // ===== Multiplayer server =====================================================================================
 // The game server is found through gillawebxr.duckdns.org (its tunnel's address is on the TXT record)
 window.GILLA_SERVER = '';
+// WebSim-hosted version: opening it lets WebSim handle login and its own multiplayer rooms, with YOUR WebSim account.
+window.GILLA_WEBSIM = 'https://websim.com/@_1_/gilla-webxr';
 window.GILLA_DISCORD = 'https://discord.gg/FbDaJEgH2s';   // where the DISCORD buttons take you
 </script>
 <script type="importmap">
@@ -117,6 +119,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
     <div class="meter" id="micMeter" hidden></div>
     <button id="installBtn" class="pbtn" hidden><svg viewBox="0 0 8 8" fill="currentColor"><rect x="3" y="0" width="2" height="4"/><rect x="1" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="1"/><rect x="5" y="3" width="1" height="1"/><rect x="6" y="2" width="1" height="1"/><rect x="0" y="5" width="8" height="2"/></svg><span id="installText">INSTALL APP</span></button>
     <button id="settingsBtn" class="pbtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M3 0h2v1h1v1h1v2H6v1H5v1H3V5H2V4H0V2h2V1h1z"/><rect x="3" y="3" width="2" height="2"/></svg>SETTINGS</button>
+    <button id="websimBtn" class="pbtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M0 1h8v6H0zM1 2v4h6V2z"/><rect x="2" y="3" width="4" height="1"/></svg>WEBSIM MULTIPLAYER</button>
     <button id="playBtn" class="pbtn primary" disabled><span id="playIcon"></span><span id="playText">LOADING</span></button>
   </div>
 </div>
@@ -12299,6 +12302,7 @@ function backToMenu() {
 }
 $('playBtn').addEventListener('click', enterGame);
 $('settingsBtn')?.addEventListener('click', () => PAUSE.openMenuSettings());
+$('websimBtn')?.addEventListener('click', () => { const u = window.GILLA_WEBSIM; if (u) window.open(u, '_blank', 'noopener'); });
 addEventListener('keydown', e => { if (e.code === 'Escape' && PAUSE.isOpen() && PAUSE.fromMenu) { if (PAUSE.page !== 'settings') PAUSE.show('settings'); else PAUSE.close(); } }, true);
 window.gillaBoot?.onReady(() => { $('playBtn').disabled = INUSE.on; });
 setupTouch();

@@ -12,6 +12,8 @@ let BASE = process.env.GILLA_URL || null;   // set at startup, once the local se
 // For "Playing Gilla" to show on Discord, create an application at https://discord.com/developers
 // and put its "Application ID" here (or in the GILLA_DISCORD_ID variable). Without it the app still works.
 const DISCORD_ID = process.env.GILLA_DISCORD_ID || '';
+// WebSim-hosted version: opens the real WebSim page so WebSim handles login and its own multiplayer, with the user's account.
+const WEBSIM_URL = 'https://websim.com/@_1_/gilla-webxr';
 
 const cfgPath = () => path.join(app.getPath('userData'), 'settings.json');
 function loadCfg() { try { return JSON.parse(fs.readFileSync(cfgPath(), 'utf8')); } catch { return {}; } }
@@ -33,8 +35,11 @@ function createWindow() {
   // let the game use the microphone (voice chat)
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' || perm === 'fullscreen' || perm === 'pointerLock'));
   win.loadURL(gameURL());
-  // outside links (Discord, etc.) open in the system browser, not inside the game
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  // WebSim (and its login popups) stay inside the app; other outside links (Discord, etc.) open in the system browser
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    try { if (new URL(url).hostname.endsWith('websim.com')) return { action: 'allow' }; } catch {}
+    shell.openExternal(url); return { action: 'deny' };
+  });
   buildMenu();
 }
 
@@ -55,6 +60,10 @@ function buildMenu() {
     ] },
     { label: 'Controls', submenu: [
       { label: 'Controls are in the in-game menu', enabled: false },
+    ] },
+    { label: 'Multiplayer', submenu: [
+      { label: 'Play on WebSim (sign in with your account)', click: () => win && win.loadURL(WEBSIM_URL) },
+      { label: 'Back to the offline game', click: () => win && win.loadURL(gameURL()) },
     ] },
   ]);
   Menu.setApplicationMenu(menu);
