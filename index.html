@@ -1395,6 +1395,7 @@ addEventListener('mouseup', e => {
   if (!drag.on) return;
   drag.on = false;
   if (e.button !== 0 || !playing || MODE !== 'pc' || renderer.xr.isPresenting || PAUSE.isOpen()) return;
+  if (STICKS.on) return;   // ARMS mode: the left button is the left hand, not a poke
   if (pcLocked()) pokeAim(innerWidth / 2, innerHeight / 2);          // locked: poke what the crosshair points at (forgiving)
   else if (drag.moved < 6) pressAt(e.clientX, e.clientY);            // free cursor (lock off / not engaged): poke under the cursor
 });
@@ -1460,7 +1461,8 @@ function updateCtips() {   // the little control hints, bottom-left, while playi
     '<div class="r"><span class="k">Click</span><span class="t">Use / poke</span></div>' +
     '<div class="r">' + chip(pcBind('jump')) + '<span class="t">Jump</span></div>' +
     '<div class="r">' + chip(pcBind('run')) + '<span class="t">Run</span></div>' +
-    '<div class="r"><span class="k">Scroll</span><span class="t">Move arms</span></div>' +
+    '<div class="r"><span class="k">Scroll</span><span class="t">Walk / Arms mode</span></div>' +
+    '<div class="r"><span class="ks"><span class="k">L</span><span class="k">R</span></span><span class="t">Grab (arms mode)</span></div>' +
     '<div class="r"><span class="k">Ctrl</span><span class="t">Free mouse</span></div>' +
     '<div class="r"><span class="k" data-code="Escape">Esc</span><span class="t">Menu</span></div>' +
     '<div class="r">' + chip('KeyH') + '<span class="t">Hide tips</span></div>';
@@ -11430,7 +11432,12 @@ function sticksStep(dt) {   // instead of walkSimStep while STICKS is on
   rigidbodyStep(dt, BODY_SPHERES);
   gorilla.update(dt, clock.t);
 }
-// ---- PC: Q and E pick the hand the mouse moves
+// ---- PC: in ARMS mode the mouse buttons hold the hands (left button = left hand, right = right hand); Q/E still work
+renderer.domElement.addEventListener('mousedown', e => {
+  if (!STICKS.on || MODE !== 'pc' || !playing || renderer.xr.isPresenting) return;
+  if (e.button === 0) STICKS.held[0] = true; else if (e.button === 2) { STICKS.held[1] = true; e.preventDefault(); }
+}, true);
+addEventListener('mouseup', e => { if (e.button === 0) STICKS.held[0] = false; else if (e.button === 2) STICKS.held[1] = false; });
 addEventListener('keydown', e => {
   if (!STICKS.on || MODE !== 'pc' || !playing || renderer.xr.isPresenting) return;
   if (e.code === 'KeyQ') STICKS.held[0] = true; else if (e.code === 'KeyE') STICKS.held[1] = true;
