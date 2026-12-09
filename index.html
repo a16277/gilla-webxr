@@ -81,7 +81,7 @@
 <script>
 // ===== Multiplayer server =====================================================================================
 // The game server is found through gillawebxr.duckdns.org (its tunnel's address is on the TXT record)
-window.GILLA_SERVER = '';
+try { window.GILLA_SERVER = (localStorage.getItem('gilla.server') || '').trim(); } catch (e) { window.GILLA_SERVER = ''; }
 // WebSim-hosted version: opening it lets WebSim handle login and its own multiplayer rooms, with YOUR WebSim account.
 window.GILLA_WEBSIM = 'https://websim.com/@_1_/gilla-webxr';
 window.GILLA_DISCORD = 'https://discord.gg/FbDaJEgH2s';   // where the DISCORD buttons take you
@@ -1338,6 +1338,12 @@ const PAUSE = {
       slider('MOUSE SENSITIVITY', 0.02, 3, 0.01, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
       slider('FIELD OF VIEW', 45, 110, 1, () => PCSET.fov, v => { PCSET.fov = v; pcApplyFov(); }, v => String(Math.round(v)));
       slider('SOUND', 0, 1, 0.05, () => (PCSET.volume != null ? PCSET.volume : 1), v => { PCSET.volume = v; try { master.gain.value = v; } catch { } }, v => Math.round(v * 100) + '%');
+      const srvRow = add('<label class="row">SERVER<input type="text" spellcheck="false" autocomplete="off" placeholder="https://your-server.onrender.com"></label>');
+      const si = srvRow.querySelector('input'); try { si.value = localStorage.getItem('gilla.server') || ''; } catch { }
+      const applySrv = () => { const v = si.value.trim().replace(/\/+$/, ''); let cur = ''; try { cur = localStorage.getItem('gilla.server') || ''; } catch { } if (v === cur) return; try { if (v) localStorage.setItem('gilla.server', v); else localStorage.removeItem('gilla.server'); } catch { } this.note(v ? 'SERVER SAVED - RELOADING...' : 'SERVER CLEARED - RELOADING...'); setTimeout(() => { try { location.reload(); } catch { } }, 800); };
+      si.addEventListener('change', applySrv);
+      si.addEventListener('keydown', e => { if (e.code === 'Escape') { si.blur(); return; } e.stopPropagation(); if (e.code === 'Enter') { applySrv(); si.blur(); } });
+      si.addEventListener('keyup', e => e.stopPropagation());
       const inv = btn('INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'), () => { PCSET.invertY = !PCSET.invertY; pcSave(); inv.textContent = 'INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'); });
       const hands = btn('HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'), () => { sticksSet(!STICKS.on); hands.textContent = 'HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'); });
       btn('CONTROLS', () => this.show('controls'));
