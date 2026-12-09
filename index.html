@@ -401,18 +401,26 @@ function imageSize(buf) {   // largura e altura a partir do cabeçalho (PNG, JPE
   }
   return null;
 }
-async function smallImage(path, buf) {   // null = usar o caminho normal (imagem inteira)
-  if (!LOW || typeof createImageBitmap !== 'function') return null;
+async function smallImage(path, buf) {   // null = usar o caminho normal (imagem inteira, como no original)
+  if (!LOW) return null;
+  // os lightmaps (lm/) guardam a luz no canal alfa (RGBM): mexer-lhes deixava tudo branco nalguns browsers, por isso ficam intactos
+  if (/^lm\//.test(path)) return null;
+  // só as fotos JPG (sem transparência): reduzi-las num canvas é seguro e igual em todos os browsers
+  if (!/\.jpe?g$/i.test(path)) return null;
   const tiny = (navigator.deviceMemory && navigator.deviceMemory <= 2) || new URLSearchParams(location.search).get('low') === '2';
-  const limit = /^lm\//.test(path) ? (tiny ? 1024 : 2048) : (tiny ? 256 : 512), size = imageSize(buf);
+  const limit = tiny ? 256 : 512, size = imageSize(buf);
   if (!size || Math.max(size[0], size[1]) <= limit) return null;
   const k = limit / Math.max(size[0], size[1]), w = Math.max(1, Math.round(size[0] * k)), hh = Math.max(1, Math.round(size[1] * k));
-  try {
-    // sem pré-multiplicar nem converter cores: os lightmaps guardam a intensidade no canal alfa (RGBM)
-    const bmp = await createImageBitmap(new Blob([buf]), { resizeWidth: w, resizeHeight: hh, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
-    if (bmp.width !== w || bmp.height !== hh) { bmp.close?.(); return null; }
-    return bmp;
-  } catch { return null; }
+  return await new Promise(res => {
+    const url = URL.createObjectURL(new Blob([buf])), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      try { const c = document.createElement('canvas'); c.width = w; c.height = hh; c.getContext('2d').drawImage(img, 0, 0, w, hh); res(c); }
+      catch { res(null); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); res(null); };
+    img.src = url;
+  });
 }
 function queueImage(path, apply) { texQueue.list.push([path, apply]); pumpImages(); }
 function pumpImages() {
@@ -11884,7 +11892,11 @@ async function loadMeta() {
   META = await fetchRetry('map.json', 'json');
   window.gillaBoot?.progress(0.15);
   INTER = META.interactive;
-  for (let i = 0; i < META.lightmaps; i++) { const t = loadTex(`lm/lm${i}.webp`, false); t.channel = 1; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; lightmaps.push(t); }
+  // o lightmap original tem 4096x6144: muitos tablets só aceitam texturas até 4096 e o browser estragava a luz ao reduzi-lo
+  // (ficava tudo branco). Há versões mais pequenas já feitas (com a luz recalculada): usa a que cabe no aparelho.
+  const lmMax = renderer.capabilities.maxTextureSize || 4096, lmTiny = (navigator.deviceMemory && navigator.deviceMemory <= 2) || new URLSearchParams(location.search).get('low') === '2';
+  const lmSuffix = lmTiny ? '_1024' : (LOW || lmMax < 6144) ? '_2048' : '';
+  for (let i = 0; i < META.lightmaps; i++) { const t = loadTex(`lm/lm${i}${lmSuffix}.webp`, false); t.channel = 1; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.anisotropy = 1; lightmaps.push(t); }
   scene.fog = new THREE.FogExp2(new THREE.Color().setRGB(...META.fog.color, THREE.SRGBColorSpace), META.fog.density);
   scene.background = scene.fog.color.clone();
   let low = Infinity; for (const c of Object.values(META.colcells)) low = Math.min(low, c.min[1]); killY = low - 5;
