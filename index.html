@@ -271,7 +271,7 @@ THREE.ShaderChunk.lights_fragment_maps = THREE.ShaderChunk.lights_fragment_maps.
 //      e com o mapa a carregar um pouco mais perto. Forçar: ?low=1 ou ?low=0 no endereço. Os óculos VR ficam como estavam.
 const LOW = (() => {
   const q = new URLSearchParams(location.search).get('low');
-  if (q === '1') return true; if (q === '0') return false;
+  if (q === '1' || q === '2') return true; if (q === '0') return false;
   if (/OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent)) return false;
   const mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency;
   const touchDevice = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -403,7 +403,8 @@ function imageSize(buf) {   // largura e altura a partir do cabeçalho (PNG, JPE
 }
 async function smallImage(path, buf) {   // null = usar o caminho normal (imagem inteira)
   if (!LOW || typeof createImageBitmap !== 'function') return null;
-  const limit = /^lm\//.test(path) ? 2048 : 512, size = imageSize(buf);
+  const tiny = (navigator.deviceMemory && navigator.deviceMemory <= 2) || new URLSearchParams(location.search).get('low') === '2';
+  const limit = /^lm\//.test(path) ? (tiny ? 1024 : 2048) : (tiny ? 256 : 512), size = imageSize(buf);
   if (!size || Math.max(size[0], size[1]) <= limit) return null;
   const k = limit / Math.max(size[0], size[1]), w = Math.max(1, Math.round(size[0] * k)), hh = Math.max(1, Math.round(size[1] * k));
   try {
@@ -734,12 +735,12 @@ function streamCells(p, force = false) {
     const d = aabbDist(c.min, c.max, p);
     let dw = Infinity; for (const q of far) dw = Math.min(dw, aabbDist(c.min, c.max, q));
     if ((d < VIEW_DIST || dw < WATCH_DIST) && !renderCells.has(name)) wanted.push([Math.min(d, dw + 30), 'r', name]);
-    else if (d > VIEW_DIST + 25 && dw > WATCH_DIST + 25 && renderCells.has(name)) unloadRenderCell(name);
+    else if (d > VIEW_DIST + (LOW ? 10 : 25) && dw > WATCH_DIST + (LOW ? 10 : 25) && renderCells.has(name)) unloadRenderCell(name);
   }
   for (const [name, c] of Object.entries(META.colcells)) {
     const d = aabbDist(c.min, c.max, p);
     if (d < 45 && !colCells.has(name)) wanted.push([d < 10 ? d - 100 : d + 5, 'c', name]);   // the floor under you first
-    else if (d > 70 && colCells.has(name)) { colCells.get(name).state = 'cancel'; colCells.delete(name); }
+    else if (d > (LOW ? 58 : 70) && colCells.has(name)) { colCells.get(name).state = 'cancel'; colCells.delete(name); }
   }
   wanted.sort((a, b) => a[0] - b[0]);
   for (const [, kind, name] of wanted) {
@@ -11521,7 +11522,11 @@ function dummyClick(origin, dir) {   // a PC or a phone: a click on one punches 
 
 // GILLA_UI>>
 // ===== Audio: ambience loops, hand taps, one-shots, positional voice
-const audio = new (window.AudioContext || window.webkitAudioContext)();
+const audio = (() => {   // modo leve: 32 kHz (os sons descodificados ocupam ~1/3 menos memória; colunas de tablet não notam)
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (LOW) { try { return new AC({ sampleRate: 32000 }); } catch { } }
+  return new AC();
+})();
 const master = audio.createGain(); master.connect(audio.destination);
 const buffers = new Map();
 function buffer(url) {
@@ -11536,7 +11541,7 @@ function updateListener() {
   else { L.setPosition(h.x, h.y, h.z); L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z); }
 }
 function makePanner(ref = 1, max = 30) {
-  const p = audio.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.maxDistance = max; p.rolloffFactor = 1.4; return p;
+  const p = audio.createPanner(); p.panningModel = LOW ? 'equalpower' : 'HRTF'; /* HRTF gasta muito CPU num tablet */ p.distanceModel = 'inverse'; p.refDistance = ref; p.maxDistance = max; p.rolloffFactor = 1.4; return p;
 }
 async function sfx(url, pos, vol = 1) {
   const buf = await buffer(url); if (!buf) return;
@@ -12013,7 +12018,7 @@ function startPlaying() {
   if (localApe) localApe.tiltFollow = MODE === 'vr' ? APE.json.fit.bodyTiltFollow : 0.15;
   if (localApe) localApe.setHeadVisible(false);
   $('touch').hidden = MODE !== 'mobile';
-  if (MODE === 'mobile') { PR_CAP = Math.min(PR_CAP, 1.25); renderer.setPixelRatio(Math.min(devicePixelRatio, PR_CAP)); VIEW_DIST = 50; camera.far = VIEW_DIST; camera.fov = 80; camera.updateProjectionMatrix(); }
+  if (MODE === 'mobile') { PR_CAP = Math.min(PR_CAP, 1.25); renderer.setPixelRatio(Math.min(devicePixelRatio, PR_CAP)); VIEW_DIST = LOW ? 45 : 50; camera.far = VIEW_DIST; camera.fov = 80; camera.updateProjectionMatrix(); }
   rig.position.set(0, 0, 0); rig.quaternion.identity();
   const sp = baseSpawn(); teleport(sp.pos, sp.fwd);
   updateLookHint();
