@@ -1,0 +1,17 @@
+name = "gilla-server"
+main = "worker.js"
+compatibility_date = "2024-09-23"
+
+# Serve it on your own domain (always on, free). Cloudflare sets up the DNS for you.
+routes = [
+  { pattern = "play.endlock.net", custom_domain = true }
+]
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "Lobby"
+
+# Free-plan Durable Objects use SQLite storage.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Lobby"]
