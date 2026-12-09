@@ -20,7 +20,7 @@ jobs:
             name: Linux (.AppImage)
           - os: windows-latest
             name: Windows (.exe)
-          - os: macos-latest
+          - os: macos-13
             name: Mac (.dmg)
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
