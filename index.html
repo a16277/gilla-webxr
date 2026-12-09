@@ -1232,8 +1232,9 @@ addEventListener('keydown', e => {
   else if (pcNoLock) PAUSE.open();
 });
 // a click back into the game locks the mouse again
-let pcSkipClick = false;
-renderer.domElement.addEventListener('mousedown', () => { if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcLocked() && !pcNoLock && !PAUSE.isOpen()) { pcSkipClick = true; lockPointer(); } }, true);
+renderer.domElement.addEventListener('mousedown', () => {   // (re)grab the mouse when playing, but never block the click
+  if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcLocked() && !pcNoLock && !PAUSE.isOpen()) lockPointer();
+}, true);
 
 const PAUSE = {
   el: null, page: 'main', waiting: null,
@@ -1330,7 +1331,7 @@ renderer.domElement.addEventListener('mousedown', e => {
   drag.on = true; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0;
 });
 addEventListener('mousemove', e => {
-  if (!drag.on || MODE !== 'pc' || !playing) return;
+  if (!drag.on || MODE !== 'pc' || !playing || pcLocked()) return;   // (locked: the pointer-lock handler looks around)
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   yaw -= dx * 0.005; pitch = THREE.MathUtils.clamp(pitch - dy * 0.005, -1.48, 1.48);
@@ -1338,8 +1339,9 @@ addEventListener('mousemove', e => {
 addEventListener('mouseup', e => {
   if (!drag.on) return;
   drag.on = false;
-  if (pcSkipClick) { pcSkipClick = false; return; }   // (that click only locked the mouse again)
-  if (e.button === 0 && drag.moved < 6 && playing && MODE === 'pc' && !renderer.xr.isPresenting) { if (pcLocked()) pressAt(innerWidth / 2, innerHeight / 2); else pressAt(e.clientX, e.clientY); }
+  if (e.button !== 0 || !playing || MODE !== 'pc' || renderer.xr.isPresenting || PAUSE.isOpen()) return;
+  if (pcLocked()) pressAt(innerWidth / 2, innerHeight / 2);          // locked: poke what the crosshair points at
+  else if (drag.moved < 6) pressAt(e.clientX, e.clientY);            // free cursor (lock off / not engaged): poke under the cursor
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 function pressAt(x, y) {   // the ray under a click or tap presses the first key, button, orb or item it meets
@@ -3412,9 +3414,13 @@ function linkPanel(url) {   // the browser stopped the new tab (no tap to open i
     p.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:rgba(0,0,0,.72);font:700 18px system-ui,sans-serif';
     p.innerHTML = '<a id="linkGo" target="_blank" rel="noopener" style="padding:16px 28px;border-radius:12px;background:#5865f2;color:#fff;text-decoration:none">JOIN THE DISCORD</a><button id="linkBack" style="padding:10px 22px;border-radius:10px;border:0;background:#333;color:#ddd;font:inherit">BACK TO THE GAME</button>';
     document.body.appendChild(p);
-    p.querySelector('#linkBack').onclick = () => { p.hidden = true; };
-    p.querySelector('#linkGo').onclick = () => { setTimeout(() => { p.hidden = true; }, 300); };
+    const hide = () => { p.hidden = true; };
+    p.querySelector('#linkBack').onclick = hide;
+    p.querySelector('#linkGo').onclick = () => { setTimeout(hide, 300); };
+    p.addEventListener('mousedown', e => { if (e.target === p) hide(); });   // click outside closes
+    addEventListener('keydown', e => { if (e.code === 'Escape' && !p.hidden) { e.stopImmediatePropagation(); hide(); } }, true);
   }
+  try { document.exitPointerLock && document.exitPointerLock(); } catch { }   // free the cursor so the buttons are clickable
   p.querySelector('#linkGo').href = url; p.hidden = false;
 }
 class LinkButton {
@@ -11905,7 +11911,9 @@ function levelOf(an) { if (!an) return 0; const a = new Uint8Array(an.fftSize); 
 let myId = 0, myRoom = '', myRoomPublic = true, onlineCount = 1;
 // opened from the Gilla server on this PC or Wi-Fi: talk to it directly; anywhere else (Netlify): through GILLA_SERVER
 const LOCAL_PAGE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-let SERVER = LOCAL_PAGE ? '' : String(window.GILLA_SERVER || '').trim().replace(/\/+$/, '');
+const HAS_SERVER = !!String(window.GILLA_SERVER || '').trim();
+const OFFLINE_ONLY = LOCAL_PAGE && !HAS_SERVER;   // the bundled app: solo/offline, no multiplayer server to reach
+let SERVER = (LOCAL_PAGE && !HAS_SERVER) ? '' : String(window.GILLA_SERVER || '').trim().replace(/\/+$/, '');
 // the game server's tunnel gets a new address each time it starts: it's kept on gillawebxr.duckdns.org's TXT record
 const SERVER_FALLBACK = SERVER; let serverAt = -1e9, serverAsk = null;
 function findServer() {
@@ -11938,6 +11946,7 @@ function offlineNote(why) {   // (once a minute at most, and only while playing)
 const net = {
   ws: null, open: false,
   connect() {   // (where the server is now first)
+    if (OFFLINE_ONLY) return;   // (offline app: stay OFFLINE, no retry flicker)
     if ((this.ws && this.ws.readyState <= 1) || this.finding) return; this.finding = true;
     findServer().then(() => { this.finding = false; this.connectNow(); });
   },
@@ -11951,7 +11960,7 @@ const net = {
   },
   send(m) { if (this.open && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); },
   hello() { this.send({ t: 'hello', name: profile.name, color: colorHex(), room: profile.room, lv: Level.Level, cos: Wear.list() }); if (micStream) this.send({ t: 'mute', muted: micMuted }); },
-  join() { this.wantJoin = true; if (this.open) this.hello(); else this.connect(); },
+  join() { if (OFFLINE_ONLY) return; this.wantJoin = true; if (this.open) this.hello(); else this.connect(); },
 };
 function addPeer(info) { if (info.id === myId || remotes.has(info.id)) return; remotes.set(info.id, new RemoteApe(info)); remotes.get(info.id).morph = MORPH_LIST.includes(info.morph) ? info.morph : ''; remotes.get(info.id).inv = !!info.inv; remotes.get(info.id).giant = !!info.giant; remotes.get(info.id).mon = BTM_LIST.includes(info.mon) ? info.mon : 'Grinner'; peerFor(info.id); }
 function removePeer(id) { const r = remotes.get(id); if (r) r.dispose(); remotes.delete(id); closePeer(id); }
