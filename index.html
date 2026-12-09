@@ -1206,7 +1206,7 @@ const pcLocked = () => document.pointerLockElement === renderer.domElement;
 let pcNoLock = false, pcUnlockAt = 0, pcEverLocked = false, pcLegacy = false, pcIntentionalUnlock = false;
 function pcUnlockFor() { pcIntentionalUnlock = true; try { document.exitPointerLock && document.exitPointerLock(); } catch { } }
 function pcRelock() { if (playing && MODE === 'pc' && !renderer.xr.isPresenting && !pcNoLock && !pcLocked() && !needsFreeCursor()) lockPointer(); }
-function needsFreeCursor() { return (typeof ModMenu !== 'undefined' && ModMenu.open) || (typeof DASK !== 'undefined' && DASK.mesh); }
+function needsFreeCursor() { if (typeof ModMenu !== 'undefined' && ModMenu.open) return true; if (typeof DASK !== 'undefined' && DASK.mesh) return true; const lp = document.getElementById('linkPanel'); if (lp && !lp.hidden) return true; return false; }
 function pcLockFailed() {
   if (!pcEverLocked) { pcNoLock = true; if (PAUSE.isOpen() && PAUSE.resuming) PAUSE.close(); }   // this browser won't lock the mouse: drag to look
   else if (PAUSE.isOpen()) PAUSE.note('THE BROWSER SAID WAIT - CLICK RESUME AGAIN');   // (too soon after ESC)
@@ -1428,13 +1428,17 @@ function pokeAim(cx, cy) {   // forgiving poke: try the crosshair, then a ring a
 function updateLookHint() { $('dot').style.display = CROSSHAIR && playing && MODE === 'pc' && !renderer.xr.isPresenting && pcLocked() ? 'block' : 'none'; updateCtips(); }   // (the crosshair)
 let ctipsEl = null, ctipsHidden = false;
 try { ctipsHidden = localStorage.getItem('gilla.tips') === '0'; } catch { }
+function ctipsPress(code, on) { if (!ctipsEl) return; for (const k of ctipsEl.querySelectorAll('.k[data-code="' + (code || '') + '"]')) k.classList.toggle('pressed', on); }
+addEventListener('keydown', e => { if (e.code) ctipsPress(e.code, true); }, true);
+addEventListener('keyup', e => { if (e.code) ctipsPress(e.code, false); }, true);
+addEventListener('blur', () => { if (ctipsEl) for (const k of ctipsEl.querySelectorAll('.k.pressed')) k.classList.remove('pressed'); });
 addEventListener('keydown', e => {   // H hides / shows the control tips
   if (e.code !== 'KeyH' || !playing || MODE !== 'pc' || renderer.xr.isPresenting) return;
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
   if (typeof PAUSE !== 'undefined' && PAUSE.isOpen()) return;
   ctipsHidden = !ctipsHidden; try { localStorage.setItem('gilla.tips', ctipsHidden ? '0' : '1'); } catch { } updateCtips();
 });
-function chip(code) { return '<span class="k">' + keyName(code) + '</span>'; }
+function chip(code) { return '<span class="k" data-code="' + code + '">' + keyName(code) + '</span>'; }
 function updateCtips() {   // the little control hints, bottom-left, while playing on PC (like Minecraft's)
   const show = !ctipsHidden && playing && MODE === 'pc' && !renderer.xr.isPresenting && !(typeof PAUSE !== 'undefined' && PAUSE.isOpen()) && !(typeof ModMenu !== 'undefined' && ModMenu.open);
   if (!ctipsEl) {
@@ -1444,7 +1448,8 @@ function updateCtips() {   // the little control hints, bottom-left, while playi
       '#ctips .hd{color:#fff;font-size:11px;font-weight:800;letter-spacing:1px;margin-bottom:7px;opacity:.9;text-shadow:0 2px 4px #000,0 0 2px #000}' +
       '#ctips .r{display:flex;align-items:center;gap:9px;margin:5px 0;white-space:nowrap;font-size:13px;font-weight:700}' +
       '#ctips .ks{display:inline-flex;gap:4px}#ctips .t{color:#fff;text-shadow:0 2px 4px #000,0 1px 2px #000}' +
-      '#ctips .k{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;background:linear-gradient(#fdfdfd,#d4d6da);border:1px solid #2b2d31;border-radius:6px;box-shadow:0 3px 0 #6b6e76,0 4px 5px rgba(0,0,0,.5);color:#1a1b1e;font-size:12px;font-weight:800;text-shadow:0 1px 0 #fff}';
+      '#ctips .k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 7px;background:#27272a;color:#e4e4e7;border:1px solid #3f3f46;border-bottom-width:3px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.4);font-family:ui-monospace,SFMono-Regular,Menlo,\"Liberation Mono\",monospace;font-weight:500;font-size:11px;transition:transform .075s,border-bottom-width .075s,background .075s;user-select:none}' +
+      '#ctips .k.pressed{transform:translateY(1px);border-bottom-width:1px;background:#3f3f46}';
     document.head.appendChild(cs);
     ctipsEl = document.createElement('div'); ctipsEl.id = 'ctips'; document.body.appendChild(ctipsEl);
   }
@@ -1457,7 +1462,7 @@ function updateCtips() {   // the little control hints, bottom-left, while playi
     '<div class="r">' + chip(pcBind('run')) + '<span class="t">Run</span></div>' +
     '<div class="r"><span class="k">Scroll</span><span class="t">Move arms</span></div>' +
     '<div class="r"><span class="k">Ctrl</span><span class="t">Free mouse</span></div>' +
-    '<div class="r"><span class="k">Esc</span><span class="t">Menu</span></div>' +
+    '<div class="r"><span class="k" data-code="Escape">Esc</span><span class="t">Menu</span></div>' +
     '<div class="r">' + chip('KeyH') + '<span class="t">Hide tips</span></div>';
 }
 function readKeys() {
