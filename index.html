@@ -379,15 +379,49 @@ async function inPool(list, n, fn) {   // at most n downloads at once, so a slow
 }
 // ---- pictures the same way: four at a time (so they can't crowd out the map's downloads), each one retried
 const texQueue = { active: 0, list: [] };
+// ---- modo leve: as imagens grandes são reduzidas ao descodificar (texturas até 512 px, lightmaps até 2048 px).
+//      Os ficheiros ficam iguais; só a cópia na memória do aparelho é mais pequena (até 16x menos memória gráfica).
+function imageSize(buf) {   // largura e altura a partir do cabeçalho (PNG, JPEG, WebP), sem descodificar
+  const b = new Uint8Array(buf), dv = new DataView(buf);
+  if (b[0] === 0x89 && b[1] === 0x50) return [dv.getUint32(16), dv.getUint32(20)];
+  if (b[0] === 0x52 && b[8] === 0x57 && b[9] === 0x45) {
+    const c = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (c === 'VP8X') return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
+    if (c === 'VP8L') { const v = dv.getUint32(21, true); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; }
+    if (c === 'VP8 ') return [dv.getUint16(26, true) & 0x3fff, dv.getUint16(28, true) & 0x3fff];
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [dv.getUint16(i + 7), dv.getUint16(i + 5)];
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      i += 2 + dv.getUint16(i + 2);
+    }
+  }
+  return null;
+}
+async function smallImage(path, buf) {   // null = usar o caminho normal (imagem inteira)
+  if (!LOW || typeof createImageBitmap !== 'function') return null;
+  const limit = /^lm\//.test(path) ? 2048 : 512, size = imageSize(buf);
+  if (!size || Math.max(size[0], size[1]) <= limit) return null;
+  const k = limit / Math.max(size[0], size[1]), w = Math.max(1, Math.round(size[0] * k)), hh = Math.max(1, Math.round(size[1] * k));
+  try {
+    // sem pré-multiplicar nem converter cores: os lightmaps guardam a intensidade no canal alfa (RGBM)
+    const bmp = await createImageBitmap(new Blob([buf]), { resizeWidth: w, resizeHeight: hh, resizeQuality: 'medium', premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+    if (bmp.width !== w || bmp.height !== hh) { bmp.close?.(); return null; }
+    return bmp;
+  } catch { return null; }
+}
 function queueImage(path, apply) { texQueue.list.push([path, apply]); pumpImages(); }
 function pumpImages() {
   while (texQueue.active < 4 && texQueue.list.length) {
     const [path, apply] = texQueue.list.shift(); texQueue.active++;
-    fetchRetry(path).then(buf => new Promise((res, rej) => {
+    fetchRetry(path).then(buf => smallImage(path, buf).then(small => small || new Promise((res, rej) => {
       const url = URL.createObjectURL(new Blob([buf])), img = new Image();
       img.onload = () => { URL.revokeObjectURL(url); res(img); }; img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
       img.src = url;
-    })).then(apply).catch(e => console.warn('picture', path, e)).finally(() => { texQueue.active--; pumpImages(); });
+    }))).then(apply).catch(e => console.warn('picture', path, e)).finally(() => { texQueue.active--; pumpImages(); });
   }
 }
 const texCache = new Map(), texClones = new Map();
@@ -395,7 +429,7 @@ function loadTex(url, srgb = true) {
   const key = url + srgb;
   if (!texCache.has(key)) {
     const t = new THREE.Texture();
-    queueImage(url, img => { t.image = img; t.needsUpdate = true; for (const c of texClones.get(t) || []) { c.source = t.source; c.needsUpdate = true; } texClones.delete(t); });
+    queueImage(url, img => { const bmp = typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap; t.flipY = !bmp; t.image = img; t.needsUpdate = true; for (const c of texClones.get(t) || []) { c.source = t.source; c.flipY = t.flipY; c.needsUpdate = true; } texClones.delete(t); });
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
@@ -632,6 +666,17 @@ function buildGroup(info, buf) {
   }
   return g;
 }
+// ---- sem soluços: montar um bocado do mapa (geometria / colisão) é trabalho pesado; no máximo um a cada ~frame,
+//      em vez de vários de uma vez no mesmo frame (que é o que dava os "puxões" ao andar)
+let heavyAt = 0;
+async function heavySlot() {
+  const gap = LOW ? 24 : 12;
+  for (;;) {
+    const now = performance.now();
+    if (now - heavyAt >= gap) { heavyAt = now; return; }
+    await sleep(gap - (now - heavyAt) + 1);
+  }
+}
 async function loadRenderCell(name) {
   const rec = { state: 'loading', group: null };
   renderCells.set(name, rec);
@@ -640,6 +685,7 @@ async function loadRenderCell(name) {
     const buf = await fetchRetry(`cells/${name}.bin`);
     if (buf.byteLength < META.cells[name].bytes) throw new Error('short download');
     if (rec.state === 'cancel') return;
+    await heavySlot(); if (rec.state === 'cancel') return;
     const g = buildGroup(META.cells[name], buf); splitByDepth(g, name);
     g.matrixAutoUpdate = false;
     scene.add(g);
@@ -675,6 +721,7 @@ async function loadColCell(name) {
   try {
     const buf = await fetchRetry(`col/${name}.bin`);
     if (rec.state === 'cancel') return;
+    await heavySlot(); if (rec.state === 'cancel') return;
     Object.assign(rec, colRecord(buf, META.colcells[name].min, META.colcells[name].max, null));
   } catch (e) { console.warn('col', name, e); colCells.delete(name); }
   finally { loadsInFlight--; }
