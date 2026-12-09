@@ -69,7 +69,13 @@
   #jumpBtn { width: 88px; height: 88px; right: max(22px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); }
   #menuBtn { right: max(128px, calc(env(safe-area-inset-right) + 106px)); bottom: max(34px, env(safe-area-inset-bottom)); }
   #rhBtn { right: max(40px, calc(env(safe-area-inset-right) + 18px)); bottom: max(134px, calc(env(safe-area-inset-bottom) + 108px)); }
-  #dot { position: fixed; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; background: var(--blue1); box-shadow: 0 0 0 1px #000; display: none; z-index: 5; pointer-events: none; }
+  #dot { position: fixed; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; display: none; z-index: 5; pointer-events: none;
+    background:
+      linear-gradient(#fff,#fff) 50% 0/2px 7px no-repeat,
+      linear-gradient(#fff,#fff) 50% 100%/2px 7px no-repeat,
+      linear-gradient(#fff,#fff) 0 50%/7px 2px no-repeat,
+      linear-gradient(#fff,#fff) 100% 50%/7px 2px no-repeat;
+    filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
 </style>
 
 <script>
@@ -1378,22 +1384,30 @@ addEventListener('mouseup', e => {
   if (!drag.on) return;
   drag.on = false;
   if (e.button !== 0 || !playing || MODE !== 'pc' || renderer.xr.isPresenting || PAUSE.isOpen()) return;
-  if (pcLocked()) pressAt(innerWidth / 2, innerHeight / 2);          // locked: poke what the crosshair points at
+  if (pcLocked()) pokeAim(innerWidth / 2, innerHeight / 2);          // locked: poke what the crosshair points at (forgiving)
   else if (drag.moved < 6) pressAt(e.clientX, e.clientY);            // free cursor (lock off / not engaged): poke under the cursor
 });
 renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
 function pressAt(x, y) {   // the ray under a click or tap presses the first key, button, orb or item it meets
   const rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
-  if (discordClick(rc.ray.origin, rc.ray.direction)) return;   // (the Discord ask, when it's up)
+  if (discordClick(rc.ray.origin, rc.ray.direction)) return true;   // (the Discord ask, when it's up)
   if (!cannotAct()) {   // (knocked down, frozen or held: no hitting back)
-    if (m32Click(rc.ray.origin, rc.ray.direction)) return;
-    if (caveClick(rc.ray.origin, rc.ray.direction)) return;
-    if (monkeyClick(rc.ray.origin, rc.ray.direction)) return;
-    if (v46Click(rc.ray.origin, rc.ray.direction)) return;
-    if (pieceClick(rc.ray.origin, rc.ray.direction)) return;
+    if (m32Click(rc.ray.origin, rc.ray.direction)) return true;
+    if (caveClick(rc.ray.origin, rc.ray.direction)) return true;
+    if (monkeyClick(rc.ray.origin, rc.ray.direction)) return true;
+    if (v46Click(rc.ray.origin, rc.ray.direction)) return true;
+    if (pieceClick(rc.ray.origin, rc.ray.direction)) return true;
   }
-  clickInteractive(rc.ray.origin, rc.ray.direction);
+  return clickInteractive(rc.ray.origin, rc.ray.direction);
+}
+function pokeAim(cx, cy) {   // forgiving poke: try the crosshair, then a ring around it, so small buttons are easy to hit
+  if (pressAt(cx, cy)) return true;
+  const r = Math.min(innerWidth, innerHeight) * 0.045;
+  for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0],[0.7,-0.7],[0.7,0.7],[-0.7,0.7],[-0.7,-0.7]]) if (pressAt(cx + dx * r, cy + dy * r)) return true;
+  const r2 = r * 2;
+  for (const [dx, dy] of [[0,-1],[1,0],[0,1],[-1,0]]) if (pressAt(cx + dx * r2, cy + dy * r2)) return true;
+  return false;
 }
 function updateLookHint() { $('dot').style.display = playing && MODE === 'pc' && !renderer.xr.isPresenting && pcLocked() ? 'block' : 'none'; updateCtips(); }   // (the crosshair)
 let ctipsEl = null, ctipsHidden = false;
