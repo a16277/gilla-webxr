@@ -12302,7 +12302,7 @@ function backToMenu() {
 }
 $('playBtn').addEventListener('click', enterGame);
 $('settingsBtn')?.addEventListener('click', () => PAUSE.openMenuSettings());
-$('websimBtn')?.addEventListener('click', () => { const u = window.GILLA_WEBSIM; if (u) window.open(u, '_blank', 'noopener'); });
+$('websimBtn')?.addEventListener('click', () => { const u = window.GILLA_WEBSIM; if (!u) return; if (window.GILLA_DESKTOP) location.href = u; else window.open(u, '_blank', 'noopener'); });
 addEventListener('keydown', e => { if (e.code === 'Escape' && PAUSE.isOpen() && PAUSE.fromMenu) { if (PAUSE.page !== 'settings') PAUSE.show('settings'); else PAUSE.close(); } }, true);
 window.gillaBoot?.onReady(() => { $('playBtn').disabled = INUSE.on; });
 setupTouch();

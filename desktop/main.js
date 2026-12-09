@@ -29,7 +29,7 @@ let win;
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 800, backgroundColor: '#0a0e18',
-    fullscreen: !!cfg.fullscreen, autoHideMenuBar: true,
+    fullscreen: !!cfg.fullscreen, autoHideMenuBar: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   // let the game use the microphone (voice chat)
@@ -62,8 +62,8 @@ function buildMenu() {
       { label: 'Controls are in the in-game menu', enabled: false },
     ] },
     { label: 'Multiplayer', submenu: [
-      { label: 'Play on WebSim (sign in with your account)', click: () => win && win.loadURL(WEBSIM_URL) },
-      { label: 'Back to the offline game', click: () => win && win.loadURL(gameURL()) },
+      { label: 'Play on WebSim (sign in with your account)', accelerator: 'CmdOrCtrl+M', click: () => win && win.loadURL(WEBSIM_URL) },
+      { label: 'Back to the offline game', accelerator: 'Alt+Left', click: () => win && win.loadURL(gameURL()) },
     ] },
   ]);
   Menu.setApplicationMenu(menu);
