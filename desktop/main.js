@@ -37,9 +37,11 @@ function createWindow() {
   // let the game use the microphone (voice chat)
   session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(perm === 'media' || perm === 'fullscreen' || perm === 'pointerLock'));
   win.loadURL(gameURL());
-  // WebSim (and its login popups) stay inside the app; other outside links (Discord, etc.) open in the system browser
+  // WebSim and its sign-in popups (Google, Discord, Apple, GitHub) stay inside the app so you can log in and play;
+  // other outside links open in the system browser.
+  const inAppHosts = ['websim.com', 'google.com', 'accounts.google.com', 'discord.com', 'discordapp.com', 'apple.com', 'appleid.apple.com', 'github.com'];
   win.webContents.setWindowOpenHandler(({ url }) => {
-    try { if (new URL(url).hostname.endsWith('websim.com')) return { action: 'allow' }; } catch {}
+    try { const h = new URL(url).hostname; if (inAppHosts.some(d => h === d || h.endsWith('.' + d))) return { action: 'allow' }; } catch {}
     shell.openExternal(url); return { action: 'deny' };
   });
   buildMenu();
