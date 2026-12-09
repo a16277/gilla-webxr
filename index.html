@@ -1168,7 +1168,7 @@ addEventListener('blur', () => keys.clear());
 //       moving it looks around; a click presses what's under the crosshair. ESC frees the mouse and opens the pause
 //       menu (resume, mouse sensitivity, invert Y, field of view, hands, key bindings, back to the main menu).
 //       If the browser won't lock the mouse, it falls back to the old way (drag to look, click what's under the cursor).
-const PCSET = Object.assign({ sens: 1, invertY: false, fov: 75, binds: {} }, (() => { try { return JSON.parse(localStorage.getItem('gilla.pc')) || {}; } catch { return {}; } })());
+const PCSET = Object.assign({ sens: 1, invertY: false, fov: 75, volume: 1, binds: {} }, (() => { try { return JSON.parse(localStorage.getItem('gilla.pc')) || {}; } catch { return {}; } })());
 function pcSave() { try { localStorage.setItem('gilla.pc', JSON.stringify(PCSET)); } catch { } }
 const PC_ACTIONS = [   // [action, label, default key]
   ['fwd', 'MOVE FORWARD', 'KeyW'], ['back', 'MOVE BACK', 'KeyS'], ['left', 'MOVE LEFT', 'KeyA'], ['right', 'MOVE RIGHT', 'KeyD'],
@@ -1331,6 +1331,7 @@ const PAUSE = {
       ni.addEventListener('keyup', e => e.stopPropagation());
       slider('MOUSE SENSITIVITY', 0.02, 3, 0.01, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
       slider('FIELD OF VIEW', 45, 110, 1, () => PCSET.fov, v => { PCSET.fov = v; pcApplyFov(); }, v => String(Math.round(v)));
+      slider('SOUND', 0, 1, 0.05, () => (PCSET.volume != null ? PCSET.volume : 1), v => { PCSET.volume = v; try { master.gain.value = v; } catch { } }, v => Math.round(v * 100) + '%');
       const inv = btn('INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'), () => { PCSET.invertY = !PCSET.invertY; pcSave(); inv.textContent = 'INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'); });
       const hands = btn('HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'), () => { sticksSet(!STICKS.on); hands.textContent = 'HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'); });
       btn('CONTROLS', () => this.show('controls'));
@@ -11862,6 +11863,7 @@ const audio = (() => {   // modo leve: 32 kHz (os sons descodificados ocupam ~1/
   return new AC();
 })();
 const master = audio.createGain(); master.connect(audio.destination);
+try { if (typeof PCSET !== 'undefined' && PCSET.volume != null) master.gain.value = PCSET.volume; } catch { }
 const buffers = new Map();
 function buffer(url) {
   if (!buffers.has(url)) buffers.set(url, fetchRetry(url, 'buf', 3).then(b => audio.decodeAudioData(b)).catch(() => { buffers.delete(url); return null; }));
