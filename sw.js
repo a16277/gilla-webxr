@@ -2,7 +2,8 @@
 // - assets/*: vem da cache se já lá estiver; senão descarrega e guarda.
 // - assets/map.json?v=X: sempre da rede (com cache só se estiver offline); se X mudar, a cache antiga é apagada.
 const ASSETS = 'gilla-assets', VER = 'gilla-ver';
-self.addEventListener('install', () => self.skipWaiting());
+const SHELL = 'gilla-shell', SHELL_FILES = ['./', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png', 'icons/apple-touch.png'];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 async function checkVersion(v) {
@@ -13,6 +14,17 @@ async function checkVersion(v) {
 }
 
 self.addEventListener('fetch', e => {
+  const r0 = e.request, u0 = new URL(r0.url);
+  if (r0.method === 'GET' && u0.origin === location.origin && !u0.pathname.includes('/assets/')) {
+    const path0 = u0.pathname.slice(new URL(self.registration.scope).pathname.length);
+    if (path0 === '' || /^(index\.html|manifest\.webmanifest|favicon\.png|icons\/)/.test(path0)) {
+      e.respondWith((async () => {
+        try { const net = await fetch(r0); if (net.ok) (await caches.open(SHELL)).put(r0, net.clone()).catch(() => {}); return net; }
+        catch (err) { const c = await caches.match(r0); if (c) return c; const idx = await caches.match('index.html'); if (idx && r0.mode === 'navigate') return idx; throw err; }
+      })());
+      return;
+    }
+  }
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin || req.headers.has('range')) return;
   const path = url.pathname.slice(new URL(self.registration.scope).pathname.length);
