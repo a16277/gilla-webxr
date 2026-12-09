@@ -32,6 +32,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Copiar o jogo para dentro da app (para funcionar offline)
+        shell: bash
+        working-directory: .
+        run: |
+          mkdir -p desktop/app
+          cp -r index.html sw.js manifest.webmanifest favicon.png assets icons desktop/app/ 2>/dev/null || true
       - name: Instalar dependências
         run: npm install
       - name: Construir instalador

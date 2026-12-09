@@ -1,6 +1,6 @@
 # App de PC do Gilla WebXR (Windows, Mac, Linux)
 
-App feita com Electron. Carrega o jogo de https://endlock.net e junta:
+App feita com Electron. **O jogo vem todo dentro da app**, por isso funciona **sem internet** (entras no lobby e jogas sozinho; servidores públicos precisam de internet). Junta:
 - **Menu de definições** (barra no topo): Gráficos (Automático / Normal / Leve / Muito leve), Ecrã inteiro (F11), Recarregar.
 - **"A jogar Gilla WebXR" no Discord** (ver abaixo).
 

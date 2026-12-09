@@ -4,7 +4,11 @@ const { app, BrowserWindow, Menu, shell, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
-const SITE = process.env.GILLA_URL || 'https://endlock.net';
+// A app traz o jogo dentro dela e serve-o localmente, para funcionar SEM internet (lobby/sozinho).
+// Em desenvolvimento usa a pasta do repositório; na app instalada usa a cópia incluída.
+const localServer = require('./server');
+const appDir = app.isPackaged ? path.join(process.resourcesPath, 'app') : path.join(__dirname, '..');
+let BASE = process.env.GILLA_URL || null;   // definido ao arrancar, depois do servidor local subir
 // Para o "A jogar Gilla" aparecer no Discord, cria uma aplicação em https://discord.com/developers
 // e põe aqui o "Application ID" (ou na variável GILLA_DISCORD_ID). Sem isto, a app funciona na mesma.
 const DISCORD_ID = process.env.GILLA_DISCORD_ID || '';
@@ -16,7 +20,7 @@ let cfg = Object.assign({ quality: 'auto', fullscreen: true }, loadCfg());
 
 function gameURL() {
   const q = { low1: '?low=1', low2: '?low=2', normal: '?low=0' }[cfg.quality] || '';
-  return SITE.replace(/\/+$/, '') + '/' + q;
+  return BASE.replace(/\/+$/, '') + '/' + q;
 }
 
 let win;
@@ -68,6 +72,10 @@ function startDiscord() {
   client.login({ clientId: DISCORD_ID }).catch(() => {});   // Discord fechado: ignora
 }
 
-app.whenReady().then(() => { createWindow(); startDiscord(); });
+app.whenReady().then(async () => {
+  if (!BASE) { try { BASE = await localServer.start(appDir); } catch (e) { BASE = 'https://endlock.net'; } }
+  createWindow();
+  startDiscord();
+});
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
