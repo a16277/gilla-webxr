@@ -1239,7 +1239,6 @@ document.addEventListener('pointerlockchange', () => {
 document.addEventListener('pointerlockerror', () => { if (pcLegacy) pcLockFailed(); });
 addEventListener('mousemove', e => {   // looking around with the mouse locked
   if (!pcLocked() || !playing || MODE !== 'pc' || renderer.xr.isPresenting) return;
-  if (STICKS.on && (STICKS.held[0] || STICKS.held[1])) return;   // (Q/E held: the mouse moves that hand instead)
   const k = 0.0022 * PCSET.sens, mx = e.movementX || 0, my = e.movementY || 0;
   if (Math.abs(mx) > 400 || Math.abs(my) > 400) return;   // (a browser glitch jump, ignore it)
   yaw -= mx * k; pitch = THREE.MathUtils.clamp(pitch - my * k * (PCSET.invertY ? -1 : 1), -1.48, 1.48);
@@ -1476,8 +1475,9 @@ function updateCtips() {   // the little control hints, bottom-left, while playi
     '<div class="r"><span class="k">Click</span><span class="t">Use / poke</span></div>' +
     '<div class="r">' + chip(pcBind('jump')) + '<span class="t">Jump</span></div>' +
     '<div class="r">' + chip(pcBind('run')) + '<span class="t">Run</span></div>' +
-    '<div class="r"><span class="k">Scroll</span><span class="t">Walk / Arms mode</span></div>' +
-    '<div class="r"><span class="ks"><span class="k">L</span><span class="k">R</span></span><span class="t">Grab (arms mode)</span></div>' +
+    '<div class="r"><span class="k">Wheel click</span><span class="t">Walk / Arms mode</span></div>' +
+    '<div class="r"><span class="ks"><span class="k">L</span><span class="k">R</span></span><span class="t">Reach a hand (arms mode)</span></div>' +
+    '<div class="r"><span class="k">Wheel</span><span class="t">Arm reach (arms mode)</span></div>' +
     '<div class="r"><span class="k">Ctrl</span><span class="t">Free mouse</span></div>' +
     '<div class="r"><span class="k" data-code="Escape">Esc</span><span class="t">Menu</span></div>' +
     '<div class="r">' + chip('KeyH') + '<span class="t">Hide tips</span></div>';
@@ -1642,7 +1642,7 @@ function setupTouch() {
   el.addEventListener('touchstart', e => {
     if (MODE !== 'mobile' || !playing) return;
     for (const t of e.changedTouches) {
-      if (!touch.stick && !STICKS.on && t.clientX < innerWidth * 0.42) { touch.stick = { id: t.identifier, x: t.clientX, y: t.clientY }; place(t.clientX, t.clientY); stick.classList.add('on'); }
+      if (!touch.stick && t.clientX < innerWidth * 0.42) { touch.stick = { id: t.identifier, x: t.clientX, y: t.clientY }; place(t.clientX, t.clientY); stick.classList.add('on'); }
       else if (!touch.look) touch.look = { id: t.identifier, x: t.clientX, y: t.clientY, t0: performance.now(), moved: 0 };
     }
     e.preventDefault();
@@ -11423,7 +11423,7 @@ function shatter32Part(at, dir, inward, mesh, many, seed, id, notWith) {   // Gi
 //       Each hand has a stick: pull it back and the hand drags along the ground, push it forward and the hand lifts
 //       and swings ahead. PC: hold Q (left hand) or E (right hand) and move the mouse; let go and it eases back to
 //       the middle. Phones: a stick for each hand on the screen. The HANDS button turns it on and off (remembered).
-const STICKS = { on: false, s: [new THREE.Vector2(), new THREE.Vector2()], sm: [new THREE.Vector2(), new THREE.Vector2()], held: [false, false], prevY: [0, 0], lift: [0, 0], btn: null, pads: [], ready: false };
+const STICKS = { on: false, s: [new THREE.Vector2(), new THREE.Vector2()], sm: [new THREE.Vector2(), new THREE.Vector2()], held: [false, false], prevY: [0, 0], lift: [0, 0], btn: null, pads: [], ready: false, reach: 0.62, placed: false, shownUntil: 0 };
 const STICK_REACH = { fwd: 0.46, fwdK: 0.52, side: 0.24, sideK: 0.42, down: 0.88, lift: 0.3 };
 function sticksSet(on) {
   on = !!on; if (on === STICKS.on && STICKS.ready) return;
@@ -11431,14 +11431,28 @@ function sticksSet(on) {
   for (const s of STICKS.s) s.set(0, 0);
   for (const s of STICKS.sm) s.set(0, 0);
   STICKS.lift = [0, 0]; STICKS.prevY = [0, 0];
+  STICKS.placed = false; STICKS.shownUntil = performance.now() + 2500;
   if (on) { sticksPose(1 / 60); gorilla.init(); } else { walk.fresh = true; }
   input.x = input.y = 0;
   sticksShow();
 }
-function sticksPose(dt) {   // each hand where its stick puts it, in the way you face
+function sticksPose(dt) {   // each hand where it should be, in the way you face
   const fw = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), R = STICK_REACH;
-  for (let i = 0; i < 2; i++) {
-    const sm = STICKS.sm[i].lerp(STICKS.s[i], Math.min(1, dt * 20)), side = i ? 1 : -1;   // ease toward the target: fluid, not jumpy
+  if (MODE === 'pc') {   // PC, like VR: hold a button and that hand reaches out to where you look; look around to move it
+    const aim = new THREE.Vector3(0, 0, -1).applyQuaternion(headLocalQ);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, held = STICKS.held[i], tgt = headLocal.clone();
+      if (held) tgt.addScaledVector(rt, side * 0.13).add(new THREE.Vector3(0, -0.12, 0)).addScaledVector(aim, STICKS.reach);
+      else tgt.addScaledVector(fw, 0.2).addScaledVector(rt, side * 0.25).add(new THREE.Vector3(0, -0.36, 0));   // resting by your sides
+      if (!STICKS.placed) handLocal[i].copy(tgt);
+      handLocal[i].lerp(tgt, Math.min(1, dt * (held ? 24 : 12)));   // fluid, never a jump
+      handLocalQ[i].copy(handQuat(i, held ? aim : fw.clone().add(new THREE.Vector3(0, -0.35, 0)).normalize(), DOWN));
+    }
+    STICKS.placed = true;
+    return;
+  }
+  for (let i = 0; i < 2; i++) {   // phones: a stick for each hand
+    const sm = STICKS.sm[i].lerp(STICKS.s[i], Math.min(1, dt * 20)), side = i ? 1 : -1;
     const s = sm;
     const fy = (s.y - STICKS.prevY[i]) / Math.max(dt, 1e-3); STICKS.prevY[i] = s.y;
     const up = fy > 0.25 ? R.lift : 0;   // going forward: up off the ground, so the swing back doesn't drag you back
@@ -11447,14 +11461,32 @@ function sticksPose(dt) {   // each hand where its stick puts it, in the way you
     handLocalQ[i].copy(handQuat(i, fw.clone().add(new THREE.Vector3(0, -0.35, 0)).normalize(), DOWN));
   }
 }
-function sticksStep(dt) {   // instead of walkSimStep while STICKS is on
+function sticksStep(dt) {   // instead of walkSimStep while ARMS is on: the ape's hand physics, AND you can still walk, run and jump
   if (!gorilla.velocityHistory.length) gorilla.init();
+  if (MODE === 'pc') readKeys();
   rig.quaternion.identity();
   headLocal.set(0, walk.head, 0);
   headLocalQ.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
   camera.position.copy(headLocal); camera.quaternion.copy(headLocalQ);
   if (localApe) localApe.tiltFollow = 0.15;
-  if (MODE === 'pc') for (let i = 0; i < 2; i++) if (!STICKS.held[i]) STICKS.s[i].multiplyScalar(Math.max(0, 1 - dt * 5));   // let go: back to the middle
+  if (MODE !== 'pc') for (let i = 0; i < 2; i++) if (!STICKS.held[i]) STICKS.s[i].multiplyScalar(Math.max(0, 1 - dt * 5));
+  // walking, as in WALK mode
+  const head = headWorld(), v = gorilla.velocity;
+  const camF = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), camR = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const mv = camF.multiplyScalar(input.y).add(camR.multiplyScalar(input.x));
+  const amt = Math.min(1, mv.length()); if (amt > 1e-3) mv.normalize();
+  const ground = raycast(head, DOWN, walk.head * SIZE + 0.12);
+  const grounded = !!ground && clock.t > walk.airUntil;
+  const mods = ModMenu.pages().length > 0;
+  if (amt > 1e-3 || grounded) {   // (in the air with no keys down, a fling keeps all its speed)
+    const wish = mv.multiplyScalar(amt * (input.run ? 3.3 : 1.8) * (amHunter() ? 1.15 : 1) * (mods && MOD.speed ? 1.5 : 1));
+    const change = wish.sub(new THREE.Vector3(v.x, 0, v.z)), accel = (grounded ? 12 : 4) * dt;
+    if (change.length() > accel) change.setLength(accel);
+    v.x += change.x; v.z += change.z;
+  }
+  if (grounded && v.y <= 0.5) v.y = THREE.MathUtils.clamp((ground.point.y + walk.head * SIZE - head.y) * 10, -3, 3) + CFG.gravity * dt;   // standing height, up steps
+  if (input.jump && grounded) { v.y = 4.3 * (mods && MOD.superJump ? 1.6 : 1); walk.airUntil = clock.t + 0.3; }
+  input.jump = false;
   sticksPose(dt);
   rigidbodyStep(dt, BODY_SPHERES);
   gorilla.update(dt, clock.t);
@@ -11471,23 +11503,18 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.code === 'KeyQ') STICKS.held[0] = false; else if (e.code === 'KeyE') STICKS.held[1] = false; });
 addEventListener('blur', () => { STICKS.held[0] = STICKS.held[1] = false; });
-addEventListener('mousemove', e => {
-  if (!STICKS.on || MODE !== 'pc' || !playing || !(STICKS.held[0] || STICKS.held[1])) return;
-  for (let i = 0; i < 2; i++) {
-    if (!STICKS.held[i]) continue;
-    const s = STICKS.s[i]; s.x += (e.movementX || 0) * 0.006; s.y -= (e.movementY || 0) * 0.006;
-    if (s.length() > 1) s.normalize();
-  }
-});
+addEventListener('wheel', e => {   // ARMS mode: the wheel brings your reaching hands nearer or further
+  if (!STICKS.on || MODE !== 'pc' || !playing || !pcLocked()) return;
+  STICKS.reach = THREE.MathUtils.clamp(STICKS.reach - e.deltaY * 0.0007, 0.3, 0.95);
+}, { passive: true });
+renderer.domElement.addEventListener('contextmenu', e => { if (STICKS.on) e.preventDefault(); });
 // ---- the HANDS button, and phones' two sticks
 function sticksShow() {
   const live = playing && !renderer.xr.isPresenting;
-  if (STICKS.btn) { STICKS.btn.style.display = live ? '' : 'none'; STICKS.btn.textContent = STICKS.on ? '✋ HANDS: ARMS' : '🚶 HANDS: WALK'; STICKS.btn.style.color = STICKS.on ? '#8ddcff' : '#9fb6cc'; STICKS.btn.style.borderColor = STICKS.on ? 'rgba(94,200,255,.5)' : 'rgba(255,255,255,.12)'; }
+  if (STICKS.btn) { STICKS.btn.style.display = live && (MODE !== 'pc' || performance.now() < STICKS.shownUntil) ? '' : 'none'; STICKS.btn.textContent = STICKS.on ? 'HANDS: ARMS' : 'HANDS: WALK'; STICKS.btn.style.color = STICKS.on ? '#8ddcff' : '#9fb6cc'; STICKS.btn.style.borderColor = STICKS.on ? 'rgba(94,200,255,.5)' : 'rgba(255,255,255,.12)'; }
   const phone = live && MODE === 'mobile' && STICKS.on;
   for (const p of STICKS.pads) p.el.style.display = phone ? '' : 'none';
   const walkStick = $('stick'), jump = $('jumpBtn');
-  if (walkStick) walkStick.style.display = phone ? 'none' : '';
-  if (jump) jump.style.display = phone ? 'none' : '';
 }
 function sticksSetup() {
   const b = document.createElement('button'); b.className = 'tbtn'; b.id = 'sticksBtn';
@@ -11505,7 +11532,7 @@ function sticksSetup() {
     Object.assign(knob.style, { position: 'absolute', left: '50%', top: '50%', width: '56px', height: '56px', margin: '-28px 0 0 -28px', borderRadius: '50%', background: 'rgba(170,240,255,.45)' });
     el.appendChild(knob); box.appendChild(el);
     const pad = { el, knob, id: null, cx: 0, cy: 0 }; STICKS.pads.push(pad);
-    const place = () => { el.style.left = (i ? innerWidth - Math.max(96, innerWidth * 0.13) : Math.max(96, innerWidth * 0.13)) + 'px'; el.style.top = (innerHeight - Math.max(104, innerHeight * 0.24)) + 'px'; };
+    const place = () => { const x = Math.max(96, innerWidth * 0.13); el.style.left = (i ? innerWidth - x : x + 150) + 'px'; el.style.top = Math.max(90, innerHeight * 0.4) + 'px'; };   // (left one beside the walk stick, not on it)
     place(); addEventListener('resize', place);
     const set = (x, y) => {
       const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = 56;
