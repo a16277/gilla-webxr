@@ -365,9 +365,12 @@ const LOW = (() => {
   const touchDevice = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   return (mem && mem <= 4) || (cores && cores <= 2) || touchDevice;
 })();
-let PR_CAP = LOW ? 1 : 1.5;   // a resolução máxima (a dinâmica, mais abaixo, pode descer daqui quando o aparelho não aguenta)
-const MENU_DIST = LOW ? 55 : 75;
-const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: 'high-performance' });
+// GRAPHICS setting (Settings menu): auto | low | medium | high. auto = sharp when the machine copes, lighter when it doesn't
+let GFX = (() => { try { const g = localStorage.getItem('gilla.gfx'); return ['auto', 'low', 'medium', 'high'].includes(g) ? g : 'auto'; } catch { return 'auto'; } })();
+const GFX_LOW = LOW || GFX === 'low';
+let PR_CAP = GFX === 'high' ? 1.5 : GFX === 'medium' ? 1 : GFX_LOW ? 0.75 : 1;   // a resolução máxima (a dinâmica, mais abaixo, pode descer daqui quando o aparelho não aguenta)
+const MENU_DIST = GFX_LOW ? 55 : 75;
+const renderer = new THREE.WebGLRenderer({ antialias: !GFX_LOW, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, PR_CAP));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -400,13 +403,14 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
   let frames = 0, t0 = performance.now(), calm = 0;
   const tick = now => {
     requestAnimationFrame(tick); frames++;
-    if (now - t0 < 2000) return;
+    if (now - t0 < 1000) return;
     const fps = frames * 1000 / (now - t0); frames = 0; t0 = now;
     if (renderer.xr.isPresenting || document.hidden) return;
-    const cur = renderer.getPixelRatio(), top = Math.min(devicePixelRatio, PR_CAP);
+    const cur = renderer.getPixelRatio(), top = Math.min(devicePixelRatio, PR_CAP), floor = GFX === 'high' ? 0.85 : 0.6;
     let next = cur;
-    if (fps < 40 && cur > 0.75) { next = Math.max(0.75, cur - 0.1); calm = 0; }
-    else if (fps > 50 && cur < top) { if (++calm >= 2) { next = Math.min(top, cur + 0.1); calm = 0; } }
+    if (fps < 30 && cur > floor) { next = Math.max(floor, cur - 0.25); calm = 0; }        // really struggling: drop fast
+    else if (fps < 50 && cur > floor) { next = Math.max(floor, cur - 0.1); calm = 0; }
+    else if (fps > 57 && cur < top) { if (++calm >= 3) { next = Math.min(top, cur + 0.05); calm = 0; } }
     else calm = 0;
     if (cur > top) next = top;
     if (Math.abs(next - cur) > 0.01) renderer.setPixelRatio(next);
@@ -1343,6 +1347,9 @@ const PAUSE = {
       slider('SOUND', 0, 1, 0.05, () => (PCSET.volume != null ? PCSET.volume : 1), v => { PCSET.volume = v; try { master.gain.value = v; } catch { } }, v => Math.round(v * 100) + '%');
       const sp = btn('8D AUDIO: ' + (SPATIAL ? 'ON' : 'OFF'), () => { SPATIAL = !SPATIAL; try { localStorage.setItem('gilla.spatial', SPATIAL ? '1' : '0'); } catch { } sp.textContent = '8D AUDIO: ' + (SPATIAL ? 'ON' : 'OFF'); });
       const ch = btn('CROSSHAIR: ' + (CROSSHAIR ? 'ON' : 'OFF'), () => { CROSSHAIR = !CROSSHAIR; try { localStorage.setItem('gilla.cross', CROSSHAIR ? '1' : '0'); } catch { } ch.textContent = 'CROSSHAIR: ' + (CROSSHAIR ? 'ON' : 'OFF'); updateLookHint(); });
+      const gfxPR = g => g === 'high' ? 1.5 : g === 'low' ? 0.75 : 1;
+      const gx = btn('GRAPHICS: ' + GFX.toUpperCase(), () => { const L = ['auto', 'low', 'medium', 'high']; GFX = L[(L.indexOf(GFX) + 1) % L.length]; try { localStorage.setItem('gilla.gfx', GFX); } catch { } PR_CAP = gfxPR(GFX); renderer.setPixelRatio(Math.min(devicePixelRatio, PR_CAP)); gx.textContent = 'GRAPHICS: ' + GFX.toUpperCase(); });
+      gx.title = 'AUTO adjusts itself. LOW is fastest. Antialiasing changes after you reopen the game.';
       const srvRow = add('<label class="row">SERVER<input type="text" spellcheck="false" autocomplete="off" placeholder="https://your-server.onrender.com"></label>');
       const si = srvRow.querySelector('input'); try { si.value = localStorage.getItem('gilla.server') || ''; } catch { }
       const applySrv = () => { const v = si.value.trim().replace(/\/+$/, ''); let cur = ''; try { cur = localStorage.getItem('gilla.server') || ''; } catch { } if (v === cur) return; try { if (v) localStorage.setItem('gilla.server', v); else localStorage.removeItem('gilla.server'); } catch { } this.note(v ? 'SERVER SAVED - RELOADING...' : 'SERVER CLEARED - RELOADING...'); setTimeout(() => { try { location.reload(); } catch { } }, 800); };
