@@ -68,6 +68,10 @@
   .tbtn.down { background: rgba(60,170,255,.55); border-color: var(--blue1); color: #fff; }
   #jumpBtn { width: 88px; height: 88px; right: max(22px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); }
   #menuBtn { right: max(128px, calc(env(safe-area-inset-right) + 106px)); bottom: max(34px, env(safe-area-inset-bottom)); }
+  #pauseBtn { width: 52px; height: 52px; right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); }
+  #rayBtn { right: max(128px, calc(env(safe-area-inset-right) + 106px)); bottom: max(116px, calc(env(safe-area-inset-bottom) + 92px)); }
+  #downBtn { right: max(30px, calc(env(safe-area-inset-right) + 8px)); bottom: max(128px, calc(env(safe-area-inset-bottom) + 104px)); }
+  #dropBtn { right: max(206px, calc(env(safe-area-inset-right) + 184px)); bottom: max(34px, env(safe-area-inset-bottom)); }
   #rhBtn { right: max(40px, calc(env(safe-area-inset-right) + 18px)); bottom: max(134px, calc(env(safe-area-inset-bottom) + 108px)); }
   #dot { position: fixed; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; display: none; z-index: 5; pointer-events: none;
     background: #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,.65), 0 0 4px rgba(0,0,0,.5); }
@@ -131,6 +135,10 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 <div id="touch" hidden>
   <div id="stick"><div id="knob"></div></div>
   <button class="tbtn" id="menuBtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M1 1h6v1H1zM1 3h6v1H1zM1 5h6v1H1z"/></svg>MENU</button>
+  <button class="tbtn" id="pauseBtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M2 1h1v6H2zM5 1h1v6H5z"/></svg></button>
+  <button class="tbtn" id="rayBtn" style="display:none"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M4 0h1v3h3v1H5v4H4V4H0V3h4z"/></svg>RAY</button>
+  <button class="tbtn" id="downBtn" style="display:none"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M3 0h2v5h2v1H6v1H5v1H3V7H2V6H1V5h2z"/></svg>DOWN</button>
+  <button class="tbtn" id="dropBtn" style="display:none"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M1 6h6v1H1zM3 1h2v3h1v1H2V4h1z"/></svg>DROP</button>
   <button class="tbtn" id="jumpBtn"><svg viewBox="0 0 8 8" fill="currentColor"><path d="M3 0h2v1h1v1h1v1H5v5H3V3H1V2h1V1h1z"/></svg>JUMP</button>
 </div>
 <div id="dot"></div>
@@ -1313,7 +1321,7 @@ const PAUSE = {
   openMenuSettings() { this.fromMenu = true; this.build(); this.el.hidden = false; this.show('settings'); },
   close() { if (!this.el) return; this.waiting = null; this.el.hidden = true; updateCtips(); },
   resuming: false,
-  resume() { if (pcNoLock) { this.close(); return; } this.resuming = true; lockPointer(); },   // (it closes once the mouse is locked)
+  resume() { if (pcNoLock || MODE !== 'pc') { this.close(); return; } this.resuming = true; lockPointer(); },   // (it closes once the mouse is locked)
   note(t) { const h = this.el && this.el.querySelector('.hint'); if (h) { h.textContent = t; h.style.color = 'rgb(255,214,120)'; } },
   show(page) {
     this.page = page; this.waiting = null;
@@ -1333,7 +1341,7 @@ const PAUSE = {
       mk('p3 pprev', 'SETTINGS', () => this.show('settings'));
       mk('p3 pnext', 'CONTROLS', () => this.show('controls'));
       mk('p3 pretry', 'MENU', () => { this.close(); try { document.exitPointerLock?.(); } catch { } backToMenu(); });
-      const h = document.createElement('div'); h.className = 'phint'; h.textContent = pcNoLock ? 'DRAG TO LOOK - ESC: MENU' : 'ESC: MENU - CLICK THE GAME TO GO BACK IN'; wrap.appendChild(h);
+      const h = document.createElement('div'); h.className = 'phint'; h.textContent = MODE === 'mobile' ? 'TAP RESUME TO GO BACK IN' : pcNoLock ? 'DRAG TO LOOK - ESC: MENU' : 'ESC: MENU - CLICK THE GAME TO GO BACK IN'; wrap.appendChild(h);
     } else if (page === 'settings') {
       add('<h2>SETTINGS</h2>');
       const nameRow = add('<label class="row">USERNAME<input type="text" maxlength="12" spellcheck="false" autocomplete="off"></label>');
@@ -1342,7 +1350,7 @@ const PAUSE = {
       ni.addEventListener('change', applyName);
       ni.addEventListener('keydown', e => { if (e.code === 'Escape') { ni.blur(); return; } e.stopPropagation(); if (e.code === 'Enter') { applyName(); ni.blur(); } });
       ni.addEventListener('keyup', e => e.stopPropagation());
-      slider('MOUSE SENSITIVITY', 0.02, 3, 0.01, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
+      slider(MODE === 'mobile' ? 'LOOK SENSITIVITY' : 'MOUSE SENSITIVITY', 0.02, 3, 0.01, () => PCSET.sens, v => { PCSET.sens = v; }, v => v.toFixed(2));
       slider('FIELD OF VIEW', 45, 110, 1, () => PCSET.fov, v => { PCSET.fov = v; pcApplyFov(); }, v => String(Math.round(v)));
       slider('SOUND', 0, 1, 0.05, () => (PCSET.volume != null ? PCSET.volume : 1), v => { PCSET.volume = v; try { master.gain.value = v; } catch { } }, v => Math.round(v * 100) + '%');
       const sp = btn('8D AUDIO: ' + (SPATIAL ? 'ON' : 'OFF'), () => { SPATIAL = !SPATIAL; try { localStorage.setItem('gilla.spatial', SPATIAL ? '1' : '0'); } catch { } sp.textContent = '8D AUDIO: ' + (SPATIAL ? 'ON' : 'OFF'); });
@@ -1356,9 +1364,9 @@ const PAUSE = {
       si.addEventListener('change', applySrv);
       si.addEventListener('keydown', e => { if (e.code === 'Escape') { si.blur(); return; } e.stopPropagation(); if (e.code === 'Enter') { applySrv(); si.blur(); } });
       si.addEventListener('keyup', e => e.stopPropagation());
-      const inv = btn('INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'), () => { PCSET.invertY = !PCSET.invertY; pcSave(); inv.textContent = 'INVERT MOUSE Y: ' + (PCSET.invertY ? 'ON' : 'OFF'); });
+      const inv = btn((MODE === 'mobile' ? 'INVERT LOOK Y: ' : 'INVERT MOUSE Y: ') + (PCSET.invertY ? 'ON' : 'OFF'), () => { PCSET.invertY = !PCSET.invertY; pcSave(); inv.textContent = (MODE === 'mobile' ? 'INVERT LOOK Y: ' : 'INVERT MOUSE Y: ') + (PCSET.invertY ? 'ON' : 'OFF'); });
       const hands = btn('HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'), () => { sticksSet(!STICKS.on); hands.textContent = 'HANDS: ' + (STICKS.on ? 'STICKS (Q / E + MOUSE)' : 'WALK'); });
-      btn('CONTROLS', () => this.show('controls'));
+      if (MODE !== 'mobile') btn('CONTROLS', () => this.show('controls'));
       add('<div class="hint"></div>');
       if (this.fromMenu) btn('CLOSE', () => this.close(), true); else btn('BACK', () => this.show('main'), true);
     } else if (page === 'controls') {
@@ -1386,7 +1394,7 @@ addEventListener('keydown', e => {   // waiting for the new key of a binding
   for (const [a] of PC_ACTIONS) if (a !== w.a && pcBind(a) === e.code) PCSET.binds[a] = pcBind(w.a);   // (the key it had swaps over)
   PCSET.binds[w.a] = e.code; pcSave(); PAUSE.show('controls');
 }, true);
-function pcApplyFov() { if (MODE === 'pc' && !renderer.xr.isPresenting) { camera.fov = PCSET.fov; camera.updateProjectionMatrix(); } }
+function pcApplyFov() { if ((MODE === 'pc' || MODE === 'mobile') && !renderer.xr.isPresenting) { camera.fov = PCSET.fov; camera.updateProjectionMatrix(); } }
 const drag = { on: false, x: 0, y: 0, moved: 0 };
 renderer.domElement.addEventListener('mousedown', e => {
   if (!playing || renderer.xr.isPresenting || MODE !== 'pc') return;
@@ -1650,7 +1658,7 @@ function setupTouch() {
         input.x = dx / R; input.y = -dy / R; input.run = raw > R * 1.7;   // push past the ring to run
       } else if (touch.look && t.identifier === touch.look.id) {
         const dx = t.clientX - touch.look.x, dy = t.clientY - touch.look.y;
-        yaw -= dx * 0.0055; pitch = THREE.MathUtils.clamp(pitch - dy * 0.0055, -1.4, 1.4);
+        const k = 0.0055 * (PCSET.sens || 1); yaw -= dx * k; pitch = THREE.MathUtils.clamp(pitch - dy * k * (PCSET.invertY ? -1 : 1), -1.4, 1.4);
         touch.look.x = t.clientX; touch.look.y = t.clientY; touch.look.moved += Math.abs(dx) + Math.abs(dy);
       }
     }
@@ -1672,8 +1680,18 @@ function setupTouch() {
     b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture?.(e.pointerId); } catch { } b.classList.add('down'); on(); });
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { b.classList.remove('down'); off(); });
   };
-  hold('jumpBtn', () => { input.jump = true; }, () => { });
+  hold('jumpBtn', () => { input.jump = true; keys.add('Space'); }, () => { keys.delete('Space'); });   // (held: fly up, like Space)
   hold('menuBtn', () => { ModMenu.toggleOpen(); }, () => { });
+  // the PC keys, as buttons: pause/settings, freeze ray (F), fly down (C), drop tool (G); shown only when they do something
+  hold('pauseBtn', () => { PAUSE.open(); }, () => { });
+  hold('rayBtn', () => { keys.add('KeyF'); }, () => { keys.delete('KeyF'); });
+  hold('downBtn', () => { keys.add('KeyC'); }, () => { keys.delete('KeyC'); });
+  hold('dropBtn', () => { keys.add('KeyG'); setTimeout(() => keys.delete('KeyG'), 120); }, () => { });
+  setInterval(() => {
+    if (MODE !== 'mobile') return;
+    const vis = (id, on) => { const b = $(id); if (b) b.style.display = on ? '' : 'none'; };
+    vis('rayBtn', playing && MOD.freezeRay); vis('downBtn', playing && (MOD.fly || MOD.fastFly)); vis('dropBtn', playing && showsTool());
+  }, 300);
 }
 
 // ===== VR input: tracked head and hands, turning (GillaTurn: snap 45/90, smooth, off)
