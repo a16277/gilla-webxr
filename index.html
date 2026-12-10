@@ -11398,12 +11398,13 @@ function shatter32Part(at, dir, inward, mesh, many, seed, id, notWith) {   // Gi
 //       Each hand has a stick: pull it back and the hand drags along the ground, push it forward and the hand lifts
 //       and swings ahead. PC: hold Q (left hand) or E (right hand) and move the mouse; let go and it eases back to
 //       the middle. Phones: a stick for each hand on the screen. The HANDS button turns it on and off (remembered).
-const STICKS = { on: false, s: [new THREE.Vector2(), new THREE.Vector2()], held: [false, false], prevY: [0, 0], lift: [0, 0], btn: null, pads: [], ready: false };
-const STICK_REACH = { fwd: 0.4, fwdK: 0.34, side: 0.2, sideK: 0.24, down: 0.86, lift: 0.24 };
+const STICKS = { on: false, s: [new THREE.Vector2(), new THREE.Vector2()], sm: [new THREE.Vector2(), new THREE.Vector2()], held: [false, false], prevY: [0, 0], lift: [0, 0], btn: null, pads: [], ready: false };
+const STICK_REACH = { fwd: 0.46, fwdK: 0.52, side: 0.24, sideK: 0.42, down: 0.88, lift: 0.3 };
 function sticksSet(on) {
   on = !!on; if (on === STICKS.on && STICKS.ready) return;
   STICKS.on = on; STICKS.ready = true; try { store('gilla.sticks', on); } catch { }
   for (const s of STICKS.s) s.set(0, 0);
+  for (const s of STICKS.sm) s.set(0, 0);
   STICKS.lift = [0, 0]; STICKS.prevY = [0, 0];
   if (on) { sticksPose(1 / 60); gorilla.init(); } else { walk.fresh = true; }
   input.x = input.y = 0;
@@ -11412,7 +11413,8 @@ function sticksSet(on) {
 function sticksPose(dt) {   // each hand where its stick puts it, in the way you face
   const fw = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), rt = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), R = STICK_REACH;
   for (let i = 0; i < 2; i++) {
-    const s = STICKS.s[i], side = i ? 1 : -1;
+    const sm = STICKS.sm[i].lerp(STICKS.s[i], Math.min(1, dt * 20)), side = i ? 1 : -1;   // ease toward the target: fluid, not jumpy
+    const s = sm;
     const fy = (s.y - STICKS.prevY[i]) / Math.max(dt, 1e-3); STICKS.prevY[i] = s.y;
     const up = fy > 0.25 ? R.lift : 0;   // going forward: up off the ground, so the swing back doesn't drag you back
     STICKS.lift[i] = moveTowards(STICKS.lift[i], up, dt * (up > STICKS.lift[i] ? 3.5 : 1.6));
